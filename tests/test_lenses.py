@@ -365,6 +365,30 @@ def test_caller_retries_counts_usage_and_reports_failures(tmp_path):
     assert again.usage_total == pytest.approx(1.25 + 1.0 + 1.0)  # what the answers cost when made
 
 
+def test_rate_limits_are_waited_out_not_counted_as_failures(tmp_path):
+    from lenses.calls import rate_limit_wait
+    limited = BackendError("pi stopped with error: 429 Rate limit exceeded for model x (limit: 60 requests "
+                           "per minute). Please retry in 21s or upgrade")
+    assert rate_limit_wait(str(limited), 0) == 22.0
+    assert rate_limit_wait("overloaded_error", 0) == 5.0 and rate_limit_wait("overloaded_error", 3) == 40.0
+    assert rate_limit_wait("overloaded_error", 30) == 120.0
+    assert rate_limit_wait("the answer does not fit the schema", 0) is None
+    backend = Scripted({"q": [limited, limited, limited, {"value": 1}], "other": [{"value": 2}]})
+    caller = Caller(backend, str(tmp_path), parallel=1)
+    slept = []
+    caller.sleep = slept.append
+    real_monotonic = __import__("time").monotonic
+
+    def no_wait(seconds):  # stand in for the wait: let the hold run out
+        slept.append(seconds)
+        caller._hold_until = real_monotonic()
+
+    caller.sleep = no_wait
+    assert caller.map([request("q"), request("other")], "test") == [{"value": 1}, {"value": 2}]
+    assert not caller.failures and caller.rate_limit_waits == 3
+    assert slept and all(0 < seconds <= 22.0 for seconds in slept)
+
+
 def test_only_valid_answers_are_cached(tmp_path):
     def valid(_, data):
         return data.get("value", 0) > 0

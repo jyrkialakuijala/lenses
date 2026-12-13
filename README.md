@@ -158,7 +158,7 @@ everything is done.
 
 ## Tests and benchmarks
 
-    python3 -m pytest                  # 49 tests, no model calls
+    python3 -m pytest                  # 50 tests, no model calls
     python3 bench/mutation_check.py    # breaks guarded lines one by one; every break must fail a test
     python3 bench/simulation.py        # simulated panels with known hidden defects
     python3 bench/calibrate_merge.py RUN    # label pairs of findings, to fit the merge thresholds

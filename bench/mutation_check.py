@@ -49,6 +49,8 @@ MUTATIONS = [
      "only valid answers are cached"),
     ("src/lenses/calls.py", "error, wasted = caught, wasted + caught.cost", "error = caught",
      "usage of failed calls"),
+    ("src/lenses/calls.py", "if wait is not None and limited < RATE_LIMIT_ATTEMPTS:", "if False:",
+     "waiting for a rate limit"),
     ("src/lenses/todo.py", 'raise QueueError("no open item has the id %s" % item_id)', "pass",
      "unknown item ids are refused"),
     ("src/lenses/todo.py", "if force:\n            return", "if True:\n            return",

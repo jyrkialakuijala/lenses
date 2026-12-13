@@ -4,6 +4,7 @@ and a progress line about once a minute."""
 import hashlib
 import json
 import os
+import re
 import tempfile
 import threading
 import time
@@ -13,6 +14,21 @@ from .backends.base import BackendError
 
 PROGRESS_SECONDS = 60.0
 CACHE_MARK = "lenses_cache"
+RATE_LIMIT_ATTEMPTS = 10  # waits for the provider's rate limit before a call counts as failed
+RATE_LIMIT_WAIT_MOST = 120.0  # seconds
+_RATE_LIMITED = re.compile(r"\b429\b|rate.?limit|overloaded|too many requests|resource.?exhausted", re.I)
+_RETRY_IN = re.compile(r"retry (?:in|after) (\d+(?:\.\d+)?) ?s", re.I)
+
+
+def rate_limit_wait(message: str, attempt: int):
+    """Seconds to wait if `message` reports a provider rate limit, else
+    None. The provider's own hint is used when it gives one; otherwise the
+    wait doubles from 5 s."""
+    if not _RATE_LIMITED.search(message):
+        return None
+    hint = _RETRY_IN.search(message)
+    wait = float(hint.group(1)) + 1.0 if hint else 5.0 * 2.0 ** attempt
+    return min(wait, RATE_LIMIT_WAIT_MOST)
 
 
 def log(message: str) -> None:
@@ -53,7 +69,11 @@ class Caller:
         self.calls = 0
         self.cached = 0
         self.failures = []  # (kind, message)
+        self.rate_limit_waits = 0
         self.stopping = threading.Event()
+        self._hold_until = 0.0  # no call starts before this time: a rate limit was hit
+        self._hold_lock = threading.Lock()
+        self.sleep = self.stopping.wait  # replaced in tests
 
     def _path(self, request) -> str:
         key = hashlib.sha256(request.key_material().encode()).hexdigest()
@@ -82,17 +102,33 @@ class Caller:
         entry = self._read(path)
         if entry is not None:
             return entry["data"], float(entry.get("usage") or 0.0), True
-        error, wasted = None, 0.0
-        for _ in range(2):
+        error, wasted, attempts, limited = None, 0.0, 0, 0
+        while attempts < 2:
+            # A rate limit holds every call back, not only the one that met it.
+            while not self.stopping.is_set():
+                with self._hold_lock:
+                    pause = self._hold_until - time.monotonic()
+                if pause <= 0:
+                    break
+                self.sleep(pause)
             if self.stopping.is_set():
                 raise BackendError("stopped", wasted)
             try:
                 response = self.backend.call(request)
             except BackendError as caught:
                 error, wasted = caught, wasted + caught.cost
+                wait = rate_limit_wait(str(caught), limited)
+                if wait is not None and limited < RATE_LIMIT_ATTEMPTS:
+                    limited += 1  # waiting for the limit is not a failed attempt
+                    with self._hold_lock:
+                        self._hold_until = max(self._hold_until, time.monotonic() + wait)
+                        self.rate_limit_waits += 1
+                    continue
+                attempts += 1
                 continue
             except Exception as caught:  # a failed expert must not stop the panel
                 error = caught
+                attempts += 1
                 continue
             usage = response.cost + wasted
             if validate is None or validate(request, response.data):
@@ -133,8 +169,10 @@ class Caller:
                     elapsed = now - started
                     left = elapsed / max(done_count, 1) * len(pending)
                     log("  %s: %d of %d done, %.0f s spent, about %.0f s left, usage so far %.2f "
-                        "(API-equivalent USD)" % (label, done_count, len(requests), elapsed, left,
-                                                  self.usage_total))
+                        "(API-equivalent USD)%s" % (
+                            label, done_count, len(requests), elapsed, left, self.usage_total,
+                            ", %d waits for the provider's rate limit" % self.rate_limit_waits
+                            if self.rate_limit_waits else ""))
         except KeyboardInterrupt:
             self.stopping.set()
             for future in pending:
