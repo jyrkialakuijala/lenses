@@ -1,0 +1,31 @@
+[project]
+name = "lenses"
+version = "0.2.0"
+description = "Many-viewpoint project review that produces a prioritized to-do graph for agents"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+# `lenses -num` (the panel generator) needs these; `lenses review` and the queue do not.
+embeddings = ["numpy", "sentence-transformers>=3"]
+test = ["numpy", "pytest"]
+
+[project.scripts]
+lenses = "lenses.cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lenses = ["taxonomies/*.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

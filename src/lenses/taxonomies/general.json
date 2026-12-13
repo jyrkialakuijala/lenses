@@ -1,0 +1,42 @@
+{
+  "description": "General-purpose viewpoint axes. An expert is one concern x one stance x one scope; scopes are cut from the project itself. Add project-specific concerns or stances by copying this file.",
+  "concerns": [
+    {"id": "logic", "name": "Correctness of logic", "text": "Wrong conditions, off-by-one errors, mishandled edge cases, broken invariants, control flow that does not do what the surrounding code needs."},
+    {"id": "numeric", "name": "Numerical behaviour", "text": "Floating-point error accumulation, overflow, division by zero, NaN and infinity propagation, unit and scale errors, loss of precision, non-reproducible results."},
+    {"id": "concurrency", "name": "Concurrency and ordering", "text": "Data races, deadlocks, check-then-act races, ordering assumptions between threads, processes, signals or asynchronous callbacks."},
+    {"id": "resources", "name": "Memory and resource lifetime", "text": "Leaks, unbounded growth of memory, files, handles, threads or queues, use after release, ownership that is unclear or wrong."},
+    {"id": "errors", "name": "Error handling and recovery", "text": "Swallowed errors, ignored return values, partial failure that leaves state half-updated, missing cleanup, silent failure paths."},
+    {"id": "security", "name": "Security and trust boundaries", "text": "Untrusted input reaching sensitive operations, injection, path traversal, unsafe deserialization, secrets in code or logs, missing authorization."},
+    {"id": "data", "name": "Data integrity and formats", "text": "Serialization, parsing, encodings, truncation, schema and version changes, silent corruption, lossy round trips."},
+    {"id": "performance", "name": "Time and space efficiency", "text": "Needless algorithmic complexity, repeated work, memory blow-up, slow paths taken by default, latency spikes."},
+    {"id": "interfaces", "name": "Interface design and contracts", "text": "Functions, commands and file formats that are easy to misuse: unclear contracts, unsafe defaults, surprising behaviour, inconsistent conventions."},
+    {"id": "architecture", "name": "Structure and decomposition", "text": "Coupling between parts that should be independent, duplicated logic, wrong or leaking abstractions, responsibilities in the wrong place."},
+    {"id": "tests", "name": "Test adequacy", "text": "Behaviour that no test exercises, assertions too weak to fail, tests that pass for the wrong reason, missing boundary and failure cases."},
+    {"id": "measurement", "name": "Benchmark and evaluation validity", "text": "Whether metrics, data sets, baselines and statistics support the conclusions drawn: leakage, tuning on the test set, noise mistaken for signal, unfair comparisons."},
+    {"id": "method", "name": "Experimental method and reproducibility", "text": "Unstated assumptions, missing controls, results that cannot be regenerated from the repository, unseeded randomness, undocumented manual steps."},
+    {"id": "domain", "name": "Domain correctness", "text": "Whether formulas, algorithms, constants and standards are implemented as the field defines them (signal processing, statistics, physics, protocols, file format specifications)."},
+    {"id": "build", "name": "Build, dependencies and portability", "text": "Unpinned or unnecessary dependencies, build steps that work on one machine only, platform assumptions, packaging mistakes."},
+    {"id": "configuration", "name": "Configuration and deployment", "text": "Defaults that are unsafe or surprising, environment assumptions, settings that are read but ignored or documented but absent."},
+    {"id": "observability", "name": "Diagnostics and observability", "text": "Whether a failure can be diagnosed from what the program reports: logging, progress output, error messages, traceability of results to inputs."},
+    {"id": "documentation", "name": "Documentation accuracy", "text": "Documentation, comments and names that disagree with the code, undocumented assumptions and limits, instructions that do not work."},
+    {"id": "usability", "name": "User experience", "text": "Friction and traps for the person using the result: confusing commands, unhelpful messages, workflows with needless steps."},
+    {"id": "maintainability", "name": "Maintainability", "text": "Code that is hard to change safely: dead code, needless complexity, misleading names, hidden dependencies between distant places."},
+    {"id": "goals", "name": "Purpose and direction", "text": "Whether the project does what it says it is for: missing capabilities, effort spent on the wrong thing, stated goals the work does not serve."},
+    {"id": "legal", "name": "Licensing, privacy and compliance", "text": "Licence conflicts, missing attribution, personal or confidential data handled carelessly, regulatory obligations not met."}
+  ],
+  "stances": [
+    {"id": "specification", "name": "Specification auditor", "text": "Compare what is promised (documentation, names, comments, types, tests) with what is actually done, line by line."},
+    {"id": "failure", "name": "Failure-mode analyst", "text": "Assume every input, dependency and call fails at the worst possible moment, then trace what happens next."},
+    {"id": "adversary", "name": "Adversary", "text": "Act as someone trying to break or abuse this with hostile inputs and deliberate misuse."},
+    {"id": "invariant", "name": "Invariant prover", "text": "State the invariants the code relies on, then search for one execution path that violates each."},
+    {"id": "boundary", "name": "Boundary explorer", "text": "Try the empty, the single, the huge, the negative, the first and the last: every extreme of every quantity."},
+    {"id": "tracer", "name": "Data-flow tracer", "text": "Follow one value from where it enters to where it leaves, checking every transformation and hand-over between parts."},
+    {"id": "newcomer", "name": "New contributor", "text": "Read this as someone who joined today: what is surprising, unexplained, or only known by word of mouth."},
+    {"id": "operator", "name": "On-call operator", "text": "Diagnose a failure of this at night with only what it prints and stores: what would be missing or misleading."},
+    {"id": "user", "name": "End user", "text": "Try to get a real result out of this by following its own instructions, and note where that fails or misleads."},
+    {"id": "skeptic", "name": "Evidence skeptic", "text": "For every claim of correctness, quality or speed, ask which measurement supports it and how that measurement could be wrong."},
+    {"id": "simplifier", "name": "Simplifier", "text": "Look for what can be deleted, merged or replaced by something standard without losing anything that matters."},
+    {"id": "scale", "name": "Scale engineer", "text": "Imagine one hundred times the data, the duration and the number of users, and find what breaks first."},
+    {"id": "future", "name": "Maintainer in five years", "text": "Imagine changing, upgrading or porting this long after its authors left: what will make that dangerous."}
+  ]
+}

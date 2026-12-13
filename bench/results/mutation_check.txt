@@ -1,0 +1,3 @@
+  13 of 35 mutations, 143 s spent, about 242 s left, 0 survived so far
+  30 of 35 mutations, 207 s spent, about 35 s left, 0 survived so far
+35 of 35 mutations were caught by the tests, 222 s.

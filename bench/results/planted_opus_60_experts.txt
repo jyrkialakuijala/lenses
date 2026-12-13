@@ -1,0 +1,45 @@
+Planted defects found: 19 of 20 judged (recall 95%)
+  silence-log            T38b17ee0
+  sample-rate-filter     Tdb1c16a9
+  last-block             T38b17ee0
+  channel-average        T8cb5079f
+  gate-in-decibels       T91378927
+  empty-gate             T38b17ee0
+  unsigned-24-bit        T8ba70726
+  chunk-padding          T908e8e96, Tda3980e3, T21bd9e83
+  handle-leak            T19dff964, T21bd9e83
+  pickle-in-tmp          Tea224a75
+  cache-race             Tf24852c8
+  cache-key              T1f314d10
+  swallowed-failures     -- missed --
+  target-ignored         T023bb428
+  test-cannot-fail       Tbbd1506d
+  weak-block-test        T2ca9bdcd
+  calibrated-on-test     T213dc90b
+  unseeded-noise         Tfb960975
+  format-claims          Tc0fc4486
+  unused-dependencies    T4991aaab, T2a51a62c
+
+Recall by round (a defect counts from the round its shown text was reported):
+  round  1    30 experts  18 of 20 planted   39 problems listed
+  round  2    60 experts  19 of 20 planted   45 problems listed
+
+14 of 34 items match no planted defect. 14 of them were confirmed by the pipeline's own verifier, which is not an independent judgement: read them.
+  T6b376062 [confirmed, severity 3.0] loudness/cli.py: --jobs uses a ThreadPoolExecutor for pure-Python CPU work, so the GIL serialises it and memory still scales with jobs
+  T384be45d [confirmed, severity 3.0] tests/test_meter.py: No test decodes a WAV file, so the 24-bit sign error and the missing float support in wavefile.py go undetected
+  T11751307 [confirmed, severity 3.0] loudness/cli.py: Cache key is computed again after measurement, so a file modified during the measurement gets the old result stored under the new mtime
+  Tb7544847 [confirmed, severity 3.0] loudness/wavefile.py: Chunk size from the file header controls how much is read into memory, with no upper limit
+  T5c8f0e0b [confirmed, severity 3.0] tests/test_meter.py: Tests use only 48 kHz mono, so the README's 'any sample rate, mono or multichannel' claim is never measured
+  Tcf7adf79 [confirmed, severity 3.0] loudness/wavefile.py: Whole file decoded into Python float lists, then copied 3 more times: about 10+ GB for an hour of stereo audio
+  T349ee1d7 [confirmed, severity 3.0] bench/compare.py: Steady sines never exercise gating, so the relative-gate bug in meter.py goes undetected
+  T594d4074 [confirmed, severity 3.0] tests/test_meter.py: No test checks that cached results round-trip correctly or that a changed file misses the cache
+  T3bc1f318 [confirmed, severity 3.0] tests/test_meter.py: No test covers concurrent measurement or the shared cache, so the cache's check-then-act and partial-write races go untested
+  Tda3fa3c9 [confirmed, severity 2.0] loudness/wavefile.py: WAV file with no 'fmt ' chunk fails with a NoneType unpack TypeError that does not name the file
+  T6fc10171 [confirmed, severity 2.0] loudness/meter.py: Overlapping 400 ms blocks are re-summed from scratch, so every sample is squared and added 4 times
+  T1207e648 [confirmed, severity 2.0] loudness/wavefile.py: read_wav reads the whole data chunk into memory and slices a new bytes object for every sample
+  Tdb4e6321 [confirmed, severity 2.0] README.md: README's accuracy command `python bench/compare.py` fails with ImportError because nothing makes the package importable
+  T1941fc16 [confirmed, severity 2.0] README.md: No licence: README and repository grant no rights to use or redistribute
+
+The verifier refuted 4 of 4 claims that were false by construction.
+
+Rough estimate of the total number of problems: 70; listed: 34.

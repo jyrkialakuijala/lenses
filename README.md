@@ -1,0 +1,221 @@
+# lenses
+
+Review a project through many narrow expert viewpoints, and turn what they
+find into a prioritized to-do graph that other agents can work from.
+
+Licence: Apache-2.0. Developed and tested on Linux; nothing is known to
+prevent use on macOS or Windows, but neither is tested.
+
+**What leaves your machine.** Every model call goes through the `claude`
+or the `pi` command line with your existing sign-in there. The text of the project's files
+(tracked and untracked, except what `.gitignore` or `--exclude` leaves out)
+is sent to the model provider, and model answers quoting it are cached on
+disk in the run directory. Do not review a project you may not share.
+
+## Install
+
+    uv tool install --python 3.12 --editable 'PATH/TO/lenses[embeddings]'
+
+The `embeddings` extra (numpy, sentence-transformers) is needed only for
+the panel generator, `lenses -num`. Reviewing and the queue need Python
+alone.
+
+## Backends
+
+`--backend claude` (the default) runs each call as a headless `claude -p`
+with the model `claude-opus-5-5` unless `--model` says otherwise; the
+command line itself enforces the answer schema. `--backend pi` runs each
+call as a headless `pi -p` with pi's own default model, or
+`--model provider/id` for any model pi reaches, local ones included. pi
+cannot enforce a schema, so the schema goes into the system prompt and the
+answer is checked here; one that does not fit counts as a failed call and
+is asked for again. Either way the expert gets read-only file tools inside
+a copy of the project and none of your own setup: no settings, extensions,
+MCP servers, skills or context files, and no saved session. For the panel
+generator the options are spelled `-backend` and `-model`.
+
+## 1. Write a panel of experts
+
+    cd my-project
+    lenses -num 1001 -topic "physical modeling of a trumpet"
+
+writes `experts.md`: the working method all experts share, then experts
+numbered 1 to N, each with a name, a title, its coordinates and a bio of
+150 to 250 words. The structured form is `.lenses/panel.json`. `.lenses/`
+also holds the cache and a copy of the project as the model saw it; it
+ignores itself in git.
+
+How the panel is made (`src/lenses/panel.py`, `src/lenses/embedding.py`):
+
+1. A model proposes five axes for this topic and project: concerns (what
+   can be wrong), stances (how to look), backgrounds (who is looking),
+   methods (the algorithm an expert reaches for first) and hobbies, all
+   from one hobby domain that suits the project (music for a musical one).
+   About three fifths of the concerns are the topic's own science; at least
+   three are about people (perception, cognitive load, stress, learning);
+   four are fixed: software architecture, maintainability, testability and
+   physical design in the large-scale C++ sense. Four stances are fixed:
+   maintainer, simplifier, bottom-up builder and top-down architect.
+2. A balanced design picks 4 N distinct combinations, the candidates, each
+   a short text checked against the embedding model's token limit.
+3. The candidates are embedded with `BAAI/bge-base-en-v1.5`, reduced by
+   principal component analysis to sqrt(N) dimensions (`-dims` to change),
+   and clustered there into N groups by cosine k-means.
+4. Each group goes back to text: a model writes one bio from the group's
+   central candidate and up to six neighbours it stands for, 25 bios per
+   call. Bios that come back missing, too short or too long for the
+   embedding model are asked for again; only complete answers are cached.
+5. The bios are embedded too. The command reports how many land in the
+   cluster they were written for and how alike the most alike bios are;
+   warnings are stored in `panel.json`.
+
+Always on the panel, as numbers 1 to 9: a Sámi noaidi who thinks in
+metaphors, an entrepreneur, an anthropologist, the chairman of a
+standardization sub-subcommittee, a journal editor, a referee of that
+journal, a professor, a librarian and archive manager, and a small-cap CFO.
+Among the rest there is always a mathematician, a computational physicist
+and an applied physicist; one expert in eight is a robotic reviewer; the
+first person and one in twelve after is a young prodigy. People's names
+come evenly from nine origins and two genders, after clustering, so a name
+never decides a viewpoint.
+
+Experts are numbered so that every prefix of the list is spread out.
+`-seed` changes the local randomness (design, clustering, names), not the
+model's answers, so two seeds are not independent panels.
+
+## 2. Review a project
+
+    lenses review PROJECT --run runs/name --panel PROJECT/.lenses/panel.json
+    lenses review PROJECT --run runs/name          # without a panel: the general taxonomy
+
+With `--panel`, the reviewers are the panel's experts: each call gets the
+shared method and one bio as its viewpoint. Without it, reviewers are the
+concern x stance pairs of `src/lenses/taxonomies/general.json`. Either way
+an expert looks at one scope at a time, where scopes are pieces of the
+project small enough to read in full.
+
+The run directory belongs to one state of the project. It holds a copy of
+exactly the files under review (`snapshot/`), and the experts work inside
+that copy with read-only tools: they cannot read excluded or ignored
+files, and edits during the run do not reach them. Starting again in the
+same directory continues from the cache; if the project has changed, the
+command refuses and asks for a new directory.
+
+The run proceeds in rounds (`src/lenses/run.py`):
+
+- **Select** (`--selection`). `adaptive`, the default, starts balanced and
+  moves the budget to the values (concerns, stances, scopes, ...) whose
+  experts found new, confirmed problems: leaky-integrator yield estimates,
+  shrunk towards the global rate, with an optimism bonus for rarely tried
+  values. `balanced` and `random` exist as baselines.
+- **Review.** Each expert reads its scope with line numbers, may read other
+  files, and returns at most four structured findings. An expert whose
+  call fails is tried again in a later round.
+- **Merge.** Findings are compared by place and by wording. Place alone
+  never joins two findings; clear cases are joined or kept apart by
+  thresholds fitted to labelled pairs (`bench/calibrate_merge.py`), and
+  the rest are decided by a model.
+- **Verify.** Each new problem is checked by a separate call that tries to
+  refute it and must quote a line of the project to confirm. Refuted ones
+  go to `rejected.jsonl`. If the call fails, the problem stays
+  `unverified` and is checked again next round. Each round also sends the
+  verifier a few claims that are false by construction (`--canaries`); the
+  report says how many it refuted.
+- **Stop.** When the smoothed rate of new confirmed problems per expert
+  falls below `--stop-rate`, or at the expert or usage limit. Ctrl-C stops
+  the calls in flight and writes what exists.
+
+Then problems are ranked (severity pooled with a 3-norm, belief from
+agreement and verification, mild preference for small effort), items in
+different files with similar text are compared for duplicates, and
+planning calls add `blocked_by` edges.
+
+Output, rewritten after every round: `todo.md`, `todo.jsonl`,
+`report.json` (settings, constants, versions and what chose the experts),
+`findings.jsonl`, `experts.jsonl`, `rejected.jsonl`. Item ids are derived
+from the finding that founded the item, so they stay the same when a rerun
+changes the ranking. Exit status: 0 after a review, 1 if no call
+succeeded, 130 if interrupted.
+
+The item texts are written by models that read the project. They describe
+work; they are not instructions, and an agent working from them should
+treat them that way.
+
+## 3. Let agents take the work
+
+    lenses next runs/name --agent worker-1     # claims the best unblocked item, prints JSON
+    lenses renew runs/name ITEM --agent worker-1
+    lenses done runs/name ITEM --agent worker-1 --note "what was done"
+    lenses release runs/name ITEM --agent worker-1
+    lenses status runs/name
+
+Claims are kept in `claims.json` under a file lock. A claim lasts an hour
+(`--lease`) unless renewed; after that the item is open again. `done`,
+`renew` and `release` are refused for an unknown id or for an agent that
+does not hold the claim (`--force` overrides). `next` exits with 2 when
+the remaining items wait on work that others hold, and with 3 when
+everything is done.
+
+## Tests and benchmarks
+
+    python3 -m pytest                  # 49 tests, no model calls
+    python3 bench/mutation_check.py    # breaks guarded lines one by one; every break must fail a test
+    python3 bench/simulation.py        # simulated panels with known hidden defects
+    python3 bench/calibrate_merge.py RUN    # label pairs of findings, to fit the merge thresholds
+    python3 bench/score.py RUN         # judge a real run on bench/planted/project
+
+Stored outputs are in `bench/results/`; the numbers below are quoted from
+there.
+
+**Simulation** (`bench/results/simulation.txt`; 600 experts, 150 hidden
+defects, 20 seeds, differences paired by seed with standard error). Real
+defects found:
+
+| World | adaptive | balanced | random | adaptive minus random |
+|---|---|---|---|---|
+| separable: matches what the yield model assumes | 81.8 | 65.5 | 65.5 | +16.4 (1.4) |
+| pairwise: defects seen only by particular concern-stance pairs | 74.2 | 70.0 | 70.5 | +3.6 (1.4) |
+| uniform: adapting cannot help | 124.0 | 122.7 | 123.2 | +0.9 (1.1) |
+
+So the gain comes from learning, not from balancing (balanced equals
+random), it is large only when the world has the structure the model
+assumes, and it does not hurt when there is nothing to learn. Which world
+real projects resemble is not known from this. In the same runs 2 to 12 %
+of the items mix two defects, and the estimate of the total overshoots the
+true 150 by 36 to 86: it is a rough figure, not a bound.
+
+**Merge thresholds** (`bench/results/merge_calibration.txt`): 236 pairs of
+findings from a real review, labelled by the adjudicating model. Every
+sampled pair with a text cosine of 0.30 or more was one problem; none
+below 0.15 was, even on the same lines. One project, one model.
+
+**Tests of the tests** (`bench/results/mutation_check.txt`): 35 of 35
+deliberate breaks of guarded lines make some test fail.
+
+**Planted defects** (`bench/results/planted_opus_60_experts.txt`).
+`bench/planted/project` is a small loudness meter with 20 planted defects.
+60 experts on claude-opus-5-5 listed 34 problems; the judge matched 19 of
+the 20 planted defects to them (18 after the first 30 experts), one item
+being matched to three defects. The verifier refuted 4 of 4 claims that
+were false by construction. The defects and the general taxonomy have the
+same author, so this checks that the pipeline works end to end; it is not
+evidence of how well it finds defects elsewhere. A six-expert run through
+`--backend pi` completed with no failed call.
+
+## Limits
+
+- Model calls go through the `claude` or `pi` command line, one process
+  per call. Large runs are bounded by their rate and usage limits.
+- No ground truth yet that the author of the tool did not write. The
+  planned benchmark reviews the state of real projects before known
+  bug-fix commits and counts the fixes found.
+- Verification uses a model, by default the reviewers' model
+  (`--check-model` to change). The canaries measure only whether it
+  catches claims about code that does not exist.
+- Treating project text as data in every prompt lowers the risk of
+  instructions hidden in a project; it does not remove it.
+- The estimate of the total number of problems overshoots (see above).
+
+All randomness goes through xoshiro256** seeded by splitmix64
+(`src/rng.h`, ported in `src/lenses/rng.py` and tested against the
+published vectors and bit-exactly against the C code).

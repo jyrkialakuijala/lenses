@@ -1,0 +1,100 @@
+"""Backend that runs each request as a headless `pi -p` process.
+
+pi reaches many providers and local models with its own sign-ins. It has no
+option that enforces an answer schema, so the schema is appended to the
+system prompt, the JSON object is taken from the final assistant message,
+and it is checked here against the schema; an answer that does not fit is a
+failed call, which the caller asks for again.
+
+The expert gets pi's read-only tools (read, grep, find, ls) inside the
+directory it is started in, and nothing of the user's pi setup: no
+extensions, MCP servers, skills, prompt templates, context files or
+project-local files, and no saved session.
+"""
+
+import json
+
+from .base import BackendError, CommandLineBackend, Response, conforms
+
+DEFAULT_MODEL = ""  # pi's own default model
+READ_ONLY_TOOLS = "read,grep,find,ls"
+
+SCHEMA_INSTRUCTIONS = """
+
+ANSWER FORMAT
+Your final message must be exactly one JSON object and nothing else: no prose before or after it, no code fence. It must conform to this JSON schema:
+%s"""
+
+
+def extract_object(text: str):
+    """The JSON object in a model's message, tolerating a code fence or a
+    sentence around it. Returns None if there is none."""
+    text = text.strip()
+    try:
+        return json.loads(text)
+    except ValueError:
+        pass
+    decoder = json.JSONDecoder()
+    start = text.find("{")
+    while start >= 0:
+        try:
+            return decoder.raw_decode(text, start)[0]
+        except ValueError:
+            start = text.find("{", start + 1)
+    return None
+
+
+class PiCli(CommandLineBackend):
+    executable = "pi"
+    name = "pi command line"
+
+    def command(self, request) -> list:
+        command = [
+            self.executable, "-p", "--mode", "json",
+            "--no-session",  # nothing is saved
+            "--no-extensions", "--no-mcp", "--no-skills", "--no-prompt-templates",
+            "--no-context-files",  # no AGENTS.md or CLAUDE.md, from the project or the user
+            "--no-themes",
+            "--no-approve",  # ignore project-local files: the project is material, not configuration
+            "--system-prompt", request.system + SCHEMA_INSTRUCTIONS % json.dumps(request.schema),
+        ]
+        command += ["--tools", READ_ONLY_TOOLS] if request.tools else ["--no-tools"]
+        if request.model:
+            command += ["--model", request.model]
+        if self.effort:
+            command += ["--thinking", self.effort]
+        return command
+
+    def call(self, request) -> Response:
+        output, errors, status, seconds = self.run(self.command(request), request.prompt)
+        final, cost = None, 0.0
+        for line in output.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            message = event.get("message") if isinstance(event, dict) else None
+            if event.get("type") != "message_end" or not isinstance(message, dict) \
+                    or message.get("role") != "assistant":
+                continue
+            final = message
+            try:
+                cost += float(((message.get("usage") or {}).get("cost") or {}).get("total") or 0.0)
+            except (TypeError, ValueError, AttributeError):
+                pass
+        if final is None:
+            raise BackendError("no answer from %s (exit %d): %s" % (
+                self.executable, status, (errors or output)[-300:].strip()), cost)
+        if final.get("stopReason") in ("error", "aborted"):
+            raise BackendError("%s stopped with %s: %s" % (
+                self.executable, final["stopReason"], str(final.get("errorMessage", ""))[:300]), cost)
+        content = final.get("content")
+        text = "".join(block.get("text", "") for block in content if isinstance(block, dict)
+                       and block.get("type") == "text") if isinstance(content, list) else ""
+        data = extract_object(text)
+        if not isinstance(data, dict):
+            raise BackendError("the final message holds no JSON object: %s" % text[:200].strip(), cost)
+        problem = conforms(data, request.schema)
+        if problem:
+            raise BackendError("the answer does not fit the schema: %s" % problem, cost)
+        return Response(data, cost, seconds)

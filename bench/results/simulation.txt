@@ -1,0 +1,43 @@
+600 experts per run, 20 seeds, 150 hidden defects, 16 s
+command: python3 bench/simulation.py --seeds 20 --experts 600
+
+World: separable
+mean over seeds (standard error)               adaptive         balanced           random
+real defects found                          81.8 ( 1.3)      65.5 ( 1.0)      65.5 ( 1.1)
+severity-weighted defects found            247.6 ( 5.4)     196.8 ( 3.5)     199.5 ( 4.2)
+to-do items                                104.2 ( 1.9)      85.6 ( 1.0)      86.9 ( 1.9)
+items that are no real defect               16.0 ( 0.7)      17.4 ( 0.8)      18.1 ( 1.1)
+items mixing two defects                     6.9 ( 0.6)       2.2 ( 0.3)       3.1 ( 0.4)
+defects shown as more than one item          6.2 ( 0.5)       2.6 ( 0.3)       3.3 ( 0.4)
+estimated total minus true total            36.0 ( 6.9)      65.3 ( 8.4)      55.6 (11.6)
+  real defects found, adaptive minus balanced, paired by seed: +16.2 (standard error 1.9)
+  real defects found, balanced minus random, paired by seed: +0.1 (standard error 1.6)
+  real defects found, adaptive minus random, paired by seed: +16.4 (standard error 1.4)
+
+World: pairwise
+mean over seeds (standard error)               adaptive         balanced           random
+real defects found                          74.2 ( 1.6)      70.0 ( 1.1)      70.5 ( 1.3)
+severity-weighted defects found            225.6 ( 5.5)     209.8 ( 3.5)     213.9 ( 5.0)
+to-do items                                 99.2 ( 2.2)      92.5 ( 1.4)      91.4 ( 2.1)
+items that are no real defect               17.6 ( 0.9)      18.4 ( 1.1)      16.8 ( 1.1)
+items mixing two defects                     3.4 ( 0.4)       2.1 ( 0.3)       3.0 ( 0.4)
+defects shown as more than one item          7.0 ( 0.6)       3.7 ( 0.3)       3.8 ( 0.4)
+estimated total minus true total            59.3 ( 8.8)      62.9 ( 9.6)      50.5 (11.1)
+  real defects found, adaptive minus balanced, paired by seed: +4.1 (standard error 1.8)
+  real defects found, balanced minus random, paired by seed: -0.5 (standard error 1.4)
+  real defects found, adaptive minus random, paired by seed: +3.6 (standard error 1.4)
+
+World: uniform
+mean over seeds (standard error)               adaptive         balanced           random
+real defects found                         124.0 ( 1.0)     122.7 ( 1.2)     123.2 ( 1.1)
+severity-weighted defects found            378.4 ( 4.0)     373.9 ( 5.2)     374.6 ( 4.7)
+to-do items                                155.0 ( 1.5)     154.1 ( 2.3)     153.9 ( 2.2)
+items that are no real defect               15.8 ( 0.7)      15.4 ( 0.7)      16.0 ( 0.9)
+items mixing two defects                    18.9 ( 0.6)      14.9 ( 0.6)      16.9 ( 0.8)
+defects shown as more than one item         13.1 ( 0.7)      14.2 ( 0.9)      13.3 ( 0.7)
+estimated total minus true total            79.6 ( 6.8)      85.6 ( 8.0)      86.1 ( 6.6)
+  real defects found, adaptive minus balanced, paired by seed: +1.4 (standard error 1.4)
+  real defects found, balanced minus random, paired by seed: -0.5 (standard error 1.4)
+  real defects found, adaptive minus random, paired by seed: +0.9 (standard error 1.1)
+
+False-by-construction claims refuted by the simulated verifier: 4581 of 5400 (85%; it is built to refute 85%).

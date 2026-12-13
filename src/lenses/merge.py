@@ -1,0 +1,159 @@
+"""Online merging of findings into clusters: one cluster per underlying problem.
+
+Two findings are compared by where they point (file and line overlap) and
+by what they say (cosine of word and word-pair counts). Place alone never
+joins two findings: an automatic join needs matching text as well, and
+what lies between clearly the same and clearly different is queued as a
+pair for a model to decide.
+"""
+
+import math
+import re
+from dataclasses import dataclass, field
+
+# Thresholds on the text cosine, by how close the places are. They are read
+# off bench/results/merge_calibration.txt: 236 pairs of findings from a real
+# review, labelled by the adjudicating model. In that sample every pair at
+# 0.30 or more was one problem, and none below 0.15 was, whatever the place.
+# One project and one model: fit again (bench/calibrate_merge.py) for others.
+JOIN_TEXT = {"overlap": 0.30, "near": 0.40, "same_file": 0.40, "no_file": 0.60}  # join without asking
+ASK_TEXT = {"overlap": 0.10, "near": 0.15, "same_file": 0.20, "no_file": 0.15}  # below: not worth asking
+OVERLAP_LINES = 3
+NEAR_LINES = 15
+COMPARED_MEMBERS = 8
+ASK_CANDIDATES = 3  # ambiguous older clusters checked per new finding
+
+_WORD = re.compile(r"[a-z_][a-z0-9_]*")
+_STOP = frozenset("""a an the of to in on for and or is are was be been it its this that with as by at
+from not no can may will would should could if then than when which who what into out over under
+does do did has have had but so such there their they them these those any all some more most""".split())
+
+
+def text_vector(text: str) -> dict:
+    words = [w for w in _WORD.findall(text.lower()) if w not in _STOP and len(w) > 1]
+    counts = {}
+    for word in words:
+        counts[word] = counts.get(word, 0) + 1
+    for a, b in zip(words, words[1:]):
+        counts[a + " " + b] = counts.get(a + " " + b, 0) + 1
+    weights = {k: 1.0 + math.log(v) for k, v in counts.items()}
+    norm = math.sqrt(sum(w * w for w in weights.values())) or 1.0
+    return {k: w / norm for k, w in weights.items()}
+
+
+def cosine(a: dict, b: dict) -> float:
+    if len(a) > len(b):
+        a, b = b, a
+    return sum(w * b.get(k, 0.0) for k, w in a.items())
+
+
+def place_relation(a: dict, b: dict) -> str:
+    """"overlap", "near", "same_file", "no_file" (both project-wide) or ""."""
+    if not a["file"] and not b["file"]:
+        return "no_file"
+    if a["file"] != b["file"]:
+        return ""
+    if not a["line_start"] or not b["line_start"]:
+        return "same_file"
+    gap = max(a["line_start"], b["line_start"]) - min(a["line_end"], b["line_end"])
+    if gap <= OVERLAP_LINES:
+        return "overlap"
+    return "near" if gap <= NEAR_LINES else "same_file"
+
+
+def compare(a: dict, b: dict) -> tuple:
+    """Returns (decision, text cosine): decision 2 join, 1 ask, 0 unrelated."""
+    relation = place_relation(a, b)
+    if not relation:
+        return 0, 0.0
+    text = cosine(a["vector"], b["vector"])
+    if text >= JOIN_TEXT[relation]:
+        return 2, text
+    return (1 if text >= ASK_TEXT[relation] else 0), text
+
+
+@dataclass
+class Cluster:
+    id: int
+    round: int
+    founder: str  # id of the expert point that reported it first
+    members: list = field(default_factory=list)  # finding indices
+    verdict: str = ""  # "" (not verified), confirmed, refuted, uncertain
+    verified: dict = field(default_factory=dict)
+    verified_member: int = -1  # the finding the verdict is about
+    verify_attempts: int = 0
+
+
+class FindingBook:
+    def __init__(self):
+        self.findings = []
+        self.clusters = {}
+        self.by_file = {}  # file -> cluster ids
+        self.pending = []  # (newer cluster id, older cluster id)
+        self.folded = {}  # cluster id -> the cluster it was merged into
+        self._next = 0
+
+    def resolve(self, cluster_id: int) -> int:
+        while cluster_id in self.folded:
+            cluster_id = self.folded[cluster_id]
+        return cluster_id
+
+    def add(self, finding: dict, round_index: int) -> tuple:
+        """Returns (cluster id, whether a new cluster was created)."""
+        finding["vector"] = text_vector(finding["title"] + " " + finding["claim"])
+        index = finding["index"] = len(self.findings)
+        finding["round"] = round_index
+        self.findings.append(finding)
+        scored = []
+        for cluster_id in self.by_file.get(finding["file"], ()):
+            cluster = self.clusters[cluster_id]
+            decision, text = max(compare(finding, self.findings[m]) for m in cluster.members[:COMPARED_MEMBERS])
+            if decision and cluster.verdict == "refuted":
+                decision = 1  # never join a refuted claim unseen: it may be a different, true one
+            if decision:
+                scored.append((decision, text, -cluster_id))
+        scored.sort(reverse=True)
+        if scored and scored[0][0] == 2:
+            best = self.clusters[-scored[0][2]]
+            best.members.append(index)
+            return best.id, False
+        cluster = Cluster(self._next, round_index, finding["expert"], [index])
+        self._next += 1
+        self.clusters[cluster.id] = cluster
+        self.by_file.setdefault(finding["file"], []).append(cluster.id)
+        for _, _, negative_id in scored[:ASK_CANDIDATES]:
+            self.pending.append((cluster.id, -negative_id))
+        return cluster.id, True
+
+    def take_pending(self) -> list:
+        """Pairs (newer cluster, older cluster) still to be decided."""
+        pairs, self.pending = self.pending, []
+        return [(a, b) for a, b in pairs if a in self.clusters and b in self.clusters]
+
+    def merge(self, first: int, second: int) -> None:
+        """Fold the newer of two clusters into the older, following earlier
+        merges, so the order in which verdicts arrive does not matter."""
+        first, second = self.resolve(first), self.resolve(second)
+        if first == second:
+            return
+        old, new = self.clusters[min(first, second)], self.clusters.pop(max(first, second))
+        self.folded[new.id] = old.id
+        old.members.extend(new.members)
+        if not old.verdict and new.verdict:
+            old.verdict, old.verified, old.verified_member = new.verdict, new.verified, new.verified_member
+        for ids in self.by_file.values():
+            if new.id in ids:
+                ids.remove(new.id)
+                if old.id not in ids:
+                    ids.append(old.id)
+
+    def representative(self, cluster: Cluster) -> dict:
+        """The finding shown for a cluster: the verified one if there is one,
+        otherwise the most confident and severe."""
+        if cluster.verified_member >= 0:
+            return self.findings[cluster.verified_member]
+        return max((self.findings[m] for m in cluster.members),
+                   key=lambda f: (f["confidence"] * f["severity"], -f["index"]))
+
+    def supporters(self, cluster: Cluster) -> list:
+        return sorted({self.findings[m]["expert"] for m in cluster.members})
