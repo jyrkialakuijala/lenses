@@ -25,6 +25,8 @@ MUTATIONS = [
     ("src/lenses/snapshot.py", 'lines = text.replace("\\r\\n", "\\n").split("\\n")', "lines = text.splitlines()",
      "line splitting"),
     ("src/lenses/snapshot.py", "if os.path.islink(full):", "if False:", "symbolic links are skipped"),
+    ("src/lenses/snapshot.py", "if path.startswith(runs) and runs:", "if False:",
+     "earlier run directories are not part of the project"),
     ("src/lenses/snapshot.py", "if total + size > max_total_bytes:", "if False:", "total size limit"),
     ("src/lenses/run.py", 'while path.startswith("./"):\n        path = path[2:]', 'path = path.lstrip("./")',
      "dotfile paths"),

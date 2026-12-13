@@ -11,6 +11,7 @@ import subprocess
 from dataclasses import dataclass, field
 
 SKIPPED_DIRECTORIES = {"node_modules", "__pycache__", "build", "dist", "target", "venv", "runs"}
+RUN_MARK = "run.json"  # written by `lenses review` at the top of every run directory
 STATE_DIRECTORY = ".lenses"  # written by this tool into the project; never part of it
 MAX_FILE_BYTES = 1_000_000
 MAX_TOTAL_BYTES = 50_000_000
@@ -49,8 +50,14 @@ class Snapshot:
         """
         root = os.path.abspath(root)
         files, skipped, total = {}, [], 0
-        for path in _list_paths(root):
+        paths = _list_paths(root)
+        # Directories of earlier reviews kept inside the project hold copies
+        # of it and model output about it; they are not part of the project.
+        runs = tuple(path[:-len(RUN_MARK)] for path in paths if path.endswith("/" + RUN_MARK))
+        for path in paths:
             if path == STATE_DIRECTORY or path.startswith(STATE_DIRECTORY + "/"):
+                continue
+            if path.startswith(runs) and runs:
                 continue
             if any(fnmatch.fnmatch(path, pattern) for pattern in exclude):
                 continue

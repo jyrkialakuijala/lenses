@@ -117,6 +117,10 @@ def test_snapshot_stays_inside_the_project(tmp_path):
     (project / "secret.txt").write_text("keep out\n")
     (project / ".lenses" / "cache" / "x.json").write_text("{}")
     (project / "runs" / "old.md").write_text("old\n")
+    (project / "earlier-review" / "snapshot" / "src").mkdir(parents=True)
+    (project / "earlier-review" / "run.json").write_text("{}")
+    (project / "earlier-review" / "todo.md").write_text("# To-do list\n")
+    (project / "earlier-review" / "snapshot" / "src" / "a.py").write_text("print(1)\n")
     outside = tmp_path / "outside.txt"
     outside.write_text("not part of the project\n")
     try:
