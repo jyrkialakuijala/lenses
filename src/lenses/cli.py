@@ -127,7 +127,8 @@ def command_review(arguments) -> int:
     # tools cannot read excluded or ignored files and see no later edits.
     workplace = snapshot.materialise(os.path.join(arguments.run, "snapshot"))
     backend, model = make_backend(arguments.backend, workplace, arguments.model,
-                                  call_budget=arguments.call_budget, effort=arguments.effort)
+                                  call_budget=arguments.call_budget, effort=arguments.effort,
+                                  timeout_seconds=arguments.call_seconds)
     settings = Settings(
         experts=arguments.experts, round_size=arguments.round_size, parallel=arguments.parallel,
         seed=arguments.seed, model=model, check_model=arguments.check_model,
@@ -167,6 +168,8 @@ def command_panel(argv) -> int:
     parser.add_argument("-model", "--model", default=None,
                         help="default: claude-opus-5-5 with claude, pi's own default with pi")
     parser.add_argument("-parallel", "--parallel", type=positive, default=8)
+    parser.add_argument("-call-seconds", "--call-seconds", type=positive, default=900,
+                        help="most seconds one model call may take")
     parser.add_argument("-seed", "--seed", type=int, default=1,
                         help="seed of the local randomness (design, clustering, names); the model's "
                              "own answers do not depend on it")
@@ -190,7 +193,8 @@ def command_panel(argv) -> int:
     earlier = inside(out, project)
     snapshot = Snapshot.from_directory(project, exclude=[earlier] if earlier else [])
     workplace = snapshot.materialise(os.path.join(state, "snapshot"))
-    backend, model = make_backend(arguments.backend, workplace, arguments.model)
+    backend, model = make_backend(arguments.backend, workplace, arguments.model,
+                                  timeout_seconds=arguments.call_seconds)
     try:
         embedder = BgeEmbedder(os.path.join(state, "cache"), arguments.embedding_model)
         result = generate_panel(arguments.topic, arguments.num, snapshot, backend, embedder, model,
@@ -284,6 +288,8 @@ def main(argv=None) -> int:
     review.add_argument("--experts", type=positive, default=200, help="most expert reviews to run")
     review.add_argument("--round-size", type=positive, default=40)
     review.add_argument("--parallel", type=positive, default=8)
+    review.add_argument("--call-seconds", type=positive, default=900,
+                        help="most seconds one model call may take; raise it for a slow local model")
     review.add_argument("--seed", type=int, default=1)
     review.add_argument("--backend", default="claude", choices=BACKENDS,
                         help="command line that runs the model calls")

@@ -1198,3 +1198,26 @@ def test_panel_is_numbered_balanced_and_complete(tmp_path):
     assert [b["name"] for b in axes["backgrounds"]][:3] == ["Mathematician", "Computational physicist",
                                                             "Applied physicist"]
     assert len(axes["backgrounds"]) == 6
+
+
+def test_call_seconds_reaches_the_backend(tmp_path):
+    for name in cli.BACKENDS:
+        backend, _ = cli.make_backend(name, str(tmp_path), None, timeout_seconds=7200)
+        assert backend.timeout_seconds == 7200
+        assert cli.make_backend(name, str(tmp_path), None)[0].timeout_seconds == 900
+    with pytest.raises(SystemExit):
+        cli.main(["review", str(tmp_path), "--call-seconds", "0"])
+
+
+def test_review_passes_call_seconds_on(tmp_path, monkeypatch):
+    (tmp_path / "project").mkdir()
+    (tmp_path / "project" / "a.py").write_text("print(1)\n")
+    seen = {}
+
+    def capture(name, directory, model, **options):
+        seen.update(options)
+        raise SystemExit("captured")
+    monkeypatch.setattr(cli, "make_backend", capture)
+    with pytest.raises(SystemExit, match="captured"):
+        cli.main(["review", str(tmp_path / "project"), "--run", str(tmp_path / "run"), "--call-seconds", "7200"])
+    assert seen["timeout_seconds"] == 7200

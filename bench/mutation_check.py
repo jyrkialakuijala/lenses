@@ -25,6 +25,8 @@ MUTATIONS = [
     ("src/lenses/snapshot.py", 'lines = text.replace("\\r\\n", "\\n").split("\\n")', "lines = text.splitlines()",
      "line splitting"),
     ("src/lenses/snapshot.py", "if os.path.islink(full):", "if False:", "symbolic links are skipped"),
+    ("src/lenses/cli.py", "call_budget=arguments.call_budget, effort=arguments.effort,\n                                  timeout_seconds=arguments.call_seconds)",
+     "call_budget=arguments.call_budget, effort=arguments.effort)", "the review passes --call-seconds on"),
     ("src/lenses/snapshot.py", "if path.startswith(runs) and runs:", "if False:",
      "earlier run directories are not part of the project"),
     ("src/lenses/snapshot.py", "if total + size > max_total_bytes:", "if False:", "total size limit"),

@@ -31,8 +31,10 @@ cannot enforce a schema, so the schema goes into the system prompt and the
 answer is checked here; one that does not fit counts as a failed call and
 is asked for again. Either way the expert gets read-only file tools inside
 a copy of the project and none of your own setup: no settings, extensions,
-MCP servers, skills or context files, and no saved session. For the panel
-generator the options are spelled `-backend` and `-model`.
+MCP servers, skills or context files, and no saved session. One call may
+take 900 seconds before it counts as failed; `--call-seconds` changes that,
+which a slow local model needs. For the panel generator the options are
+spelled `-backend`, `-model` and `-call-seconds`.
 
 ## 1. Write a panel of experts
 
