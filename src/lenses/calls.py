@@ -69,6 +69,7 @@ class Caller:
         self.usage_new = 0.0
         self.calls = 0
         self.cached = 0
+        self.answered_by = {}  # model name -> answers, cached ones included
         self.failures = []  # (kind, message)
         self.rate_limit_waits = 0
         self.stopping = threading.Event()
@@ -100,11 +101,11 @@ class Caller:
         return None
 
     def _one(self, request, validate):
-        """Returns (data, usage, was cached)."""
+        """Returns (data, usage, was cached, the model that answered)."""
         path = self._path(request)
         entry = self._read(path)
         if entry is not None:
-            return entry["data"], float(entry.get("usage") or 0.0), True
+            return entry["data"], float(entry.get("usage") or 0.0), True, str(entry.get("model") or "")
         error, wasted, attempts, limited = None, 0.0, 0, 0
         while attempts < 2:
             # A rate limit holds every call back, not only the one that met it.
@@ -140,15 +141,17 @@ class Caller:
                         request.kind, type(caught).__name__, traceback.format_exc()))
                 raise BackendError("internal error, %s: %s" % (type(caught).__name__, caught), wasted)
             usage = response.cost + wasted
+            answered = str(getattr(response, "model", "") or "")
             if validate is None or validate(request, response.data):
                 try:
-                    write_atomically(path, json.dumps({CACHE_MARK: 1, "usage": usage, "data": response.data}))
+                    write_atomically(path, json.dumps({CACHE_MARK: 1, "usage": usage, "data": response.data,
+                                                       "model": answered}))
                 except OSError as caught:  # the answer is still good: use it, uncached
                     with self._hold_lock:
                         first, self._cache_failure_shown = not self._cache_failure_shown, True
                     if first:
                         log("  cannot write the answer cache (%s); answers are used but not kept" % caught)
-            return response.data, usage, False
+            return response.data, usage, False, answered
         raise BackendError(str(error), wasted)
 
     def map(self, requests: list, label: str, validate=None) -> list:
@@ -167,13 +170,18 @@ class Caller:
                     index = pending.pop(future)
                     done_count += 1
                     try:
-                        data, usage, was_cached = future.result()
+                        data, usage, was_cached, answered = future.result()
                     except BackendError as error:
                         self.failures.append((requests[index].kind, str(error)))
                         self.usage_total += error.cost
                         self.usage_new += error.cost
                         continue
                     results[index] = data
+                    if answered and answered not in self.answered_by and self.answered_by:
+                        log("  Warning: an answer came from %s, but earlier answers of this run came from %s. "
+                            "Its results now mix models." % (answered, ", ".join(sorted(self.answered_by))))
+                    if answered:
+                        self.answered_by[answered] = self.answered_by.get(answered, 0) + 1
                     self.usage_total += usage
                     self.usage_new += 0.0 if was_cached else usage
                     self.calls += 1

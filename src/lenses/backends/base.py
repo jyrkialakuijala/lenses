@@ -13,6 +13,7 @@ class Response:
     data: dict
     cost: float = 0.0  # usage in API-equivalent USD, as reported by the backend
     seconds: float = 0.0
+    model: str = ""  # the model that answered, as the backend names it; "" if it does not say
 
 
 class BackendError(Exception):

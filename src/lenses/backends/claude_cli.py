@@ -64,4 +64,4 @@ class ClaudeCli(CommandLineBackend):
             said = str(envelope.get("result", ""))[:300]
             raise BackendError("%s: %s" % (envelope.get("subtype", "error"), said), cost,
                                said if envelope.get("is_error") else "")
-        return Response(data, cost, seconds)
+        return Response(data, cost, seconds, request.model)

@@ -15,6 +15,7 @@ project-local files, and no saved session.
 import json
 
 from .base import BackendError, CommandLineBackend, Response, conforms
+from ..calls import log
 
 DEFAULT_MODEL = ""  # pi's own default model
 READ_ONLY_TOOLS = "read,grep,find,ls"
@@ -47,6 +48,7 @@ def extract_object(text: str):
 class PiCli(CommandLineBackend):
     executable = "pi"
     name = "pi command line"
+    kept_default = ""  # pi's default model as the first answer named it
 
     def command(self, request) -> list:
         command = [
@@ -59,8 +61,9 @@ class PiCli(CommandLineBackend):
             "--system-prompt", request.system + SCHEMA_INSTRUCTIONS % json.dumps(request.schema),
         ]
         command += ["--tools", READ_ONLY_TOOLS] if request.tools else ["--no-tools"]
-        if request.model:
-            command += ["--model", request.model]
+        model = request.model or self.kept_default
+        if model:
+            command += ["--model", model]
         if self.effort:
             command += ["--thinking", self.effort]
         return command
@@ -99,4 +102,15 @@ class PiCli(CommandLineBackend):
         problem = conforms(data, request.schema)
         if problem:
             raise BackendError("the answer does not fit the schema: %s" % problem, cost)
-        return Response(data, cost, seconds)
+        answered = "%s/%s" % (final["provider"], final["model"]) if final.get("provider") and final.get(
+            "model") else str(final.get("model") or "")
+        if not request.model and answered and not self.kept_default:
+            # pi reads its default model anew for every call, and the user
+            # may change it while a review runs. One run, one model: the
+            # first answer's model is asked for by name from here on.
+            with self._lock:
+                first = not self.kept_default
+                self.kept_default = self.kept_default or answered
+            if first:
+                log("  pi's default model is %s; this run keeps to it." % self.kept_default)
+        return Response(data, cost, seconds, answered)

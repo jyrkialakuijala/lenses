@@ -390,6 +390,24 @@ def test_caller_retries_counts_usage_and_reports_failures(tmp_path):
     assert again.usage_total == pytest.approx(1.25 + 1.0 + 1.0)  # what the answers cost when made
 
 
+def test_a_run_says_which_models_answered_and_when_they_mix(tmp_path, capsys):
+    class Named(Scripted):
+        def call(self, request):
+            return Response(Scripted.call(self, request).data, cost=0.0, model=self.model)
+
+    first = Named({"a": [{"value": 1}]})
+    first.model = "local/qwen"
+    caller = Caller(first, str(tmp_path), parallel=1)
+    caller.map([request("a")], "test")
+    assert caller.answered_by == {"local/qwen": 1} and "Warning" not in capsys.readouterr().out
+    second = Named({"b": [{"value": 2}]})
+    second.model = "cloud/other"
+    resumed = Caller(second, str(tmp_path), parallel=1)
+    resumed.map([request("a"), request("b")], "test")  # "a" comes from the cache, with its model
+    assert resumed.answered_by == {"local/qwen": 1, "cloud/other": 1}
+    assert "came from cloud/other, but earlier answers of this run came from local/qwen" in capsys.readouterr().out
+
+
 def test_an_answer_survives_a_cache_that_cannot_be_written(tmp_path):
     blocked = tmp_path / "cache"
     blocked.write_text("a file where the cache directory should be")
@@ -544,7 +562,7 @@ if mode == "missing-model":
 
 def message(text, stop="stop", cost=0.25, **more):
     body = {"role": "assistant", "content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": text}],
-            "usage": {"cost": {"total": cost}}, "stopReason": stop}
+            "usage": {"cost": {"total": cost}}, "stopReason": stop, "provider": "local", "model": "first-default"}
     body.update(more)
     print(json.dumps({"type": "message_end", "message": body}))
 
@@ -594,6 +612,7 @@ def test_pi_backend_confines_the_expert_and_reads_the_answer(fake_pi):
     tools = Request("review", "the system prompt", "héllo ✓", REQUEST_SCHEMA, "some/model", tools=True)
     response = fake_pi(effort="high").call(tools)
     assert response.data == {"value": 5} and response.cost == 0.5  # both assistant turns are counted
+    assert response.model == "local/first-default"  # who answered, by pi's own account
     seen = fake_pi.log()
     arguments = seen["arguments"]
 
@@ -609,8 +628,13 @@ def test_pi_backend_confines_the_expert_and_reads_the_answer(fake_pi):
     assert after("--model") == "some/model" and after("--thinking") == "high"
     system = after("--system-prompt")
     assert system.startswith("the system prompt") and json.dumps(REQUEST_SCHEMA) in system
-    fake_pi().call(Request("probe", "s", "p", REQUEST_SCHEMA, ""))  # no model: pi's own default
+    backend = fake_pi()
+    backend.call(Request("probe", "s", "p", REQUEST_SCHEMA, ""))  # no model: pi's own default
     arguments = fake_pi.log()["arguments"]
+    # pi's default may change while a review runs: the run keeps to the first answer's model.
+    backend.call(Request("probe", "s", "p", REQUEST_SCHEMA, ""))
+    kept = fake_pi.log()["arguments"]
+    assert kept[kept.index("--model") + 1] == "local/first-default"
     assert "--no-tools" in arguments and "--tools" not in arguments and "--model" not in arguments
 
 

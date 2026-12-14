@@ -352,6 +352,7 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
             "usage_this_process": round(caller.usage_new, 4),
             "calls": caller.calls,
             "calls_from_cache": caller.cached,
+            "answered_by": dict(caller.answered_by),  # the models that answered, by their own account
             "failed_calls": len(caller.failures),
             "failure_examples": ["%s: %s" % failure for failure in caller.failures[:5]],
             "seconds": round(time.monotonic() - started, 1),
@@ -564,6 +565,9 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
         "usage %.2f (API-equivalent USD; not billed on a subscription)." % (
             stop_reason, len(finished), report["problems"], report["unverified"], len(rejected),
             caller.usage_total))
+    if caller.answered_by:
+        log("Answers came from: %s." % ", ".join(
+            "%s (%d)" % entry for entry in sorted(caller.answered_by.items())))
     if canary_counts["sent"]:
         log("Verifier check: %d of %d claims that were false by construction were refuted." % (
             canary_counts["refuted"], canary_counts["sent"]))
