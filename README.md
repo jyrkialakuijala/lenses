@@ -75,10 +75,12 @@ How the panel is made (`src/lenses/panel.py`, `src/lenses/embedding.py`):
    cluster they were written for and how alike the most alike bios are;
    warnings are stored in `panel.json`.
 
-Always on the panel, as numbers 1 to 9: a Sámi noaidi who thinks in
+Always on the panel, as numbers 1 to 10: a Sámi noaidi who thinks in
 metaphors, an entrepreneur, an anthropologist, the chairman of a
 standardization sub-subcommittee, a journal editor, a referee of that
-journal, a professor, a librarian and archive manager, and a small-cap CFO.
+journal, a professor, a librarian and archive manager, a small-cap CFO,
+and an architect who checks that comments state the purpose and design
+principles of each module, type and function, not only what it does.
 Among the rest there is always a mathematician, a computational physicist
 and an applied physicist; one expert in eight is a robotic reviewer; the
 first person and one in twelve after is a young prodigy. People's names
@@ -146,6 +148,70 @@ Output, rewritten after every round: `todo.md`, `todo.jsonl`,
 from the finding that founded the item, so they stay the same when a rerun
 changes the ranking. Exit status: 0 after a review, 1 if no call
 succeeded, 130 if interrupted.
+
+### What each expert has fresh in mind
+
+Every expert gets, besides its viewpoint, a few reminders dealt from a
+library that ships with lenses (`src/lenses/library/`): by default three
+algorithms and three Python coding gems, two or three sentences each. They
+are there to spread the experts' attention: two experts with similar
+viewpoints still have different things in mind. The prompt says that a
+project is not at fault for not using an algorithm or a gem.
+
+    lenses review . --run runs/name --gems cpp,rust        # two gems of each language named
+    lenses review . --run runs/name --gems auto            # languages told from the file names
+    lenses review . --run runs/name --also traps,physics   # anti-patterns and laws of physics too
+    lenses review . --run runs/name --toolkit 0            # no reminders
+
+`--toolkit N` sets the number of algorithms, and of gems when one language
+is named; each of several languages gets one fewer. Gems exist for Python,
+C++, Rust, TypeScript and JavaScript, and Go. `--also` adds more kinds, one
+fewer than N of each: `traps` (anti-patterns; those of one language only
+when that language is named with `--gems`), `performance` (rules of
+thumb), `physics` (laws), `learning` (machine learning methods), and
+`full`, which gives each algorithm with its full description of about 600
+words. Entries are dealt like cards from a shuffled pack, so all are used
+about equally often and no expert holds two of one category. A run keeps
+the setting it started with, since its cached reviews answer prompts that
+held those reminders; which entries each expert held is in `report.json`.
+
+Measured on the planted-defect project with 30 experts on
+claude-opus-5-5, two seeds each (`bench/results/reminders_planted.txt`):
+without reminders 18
+and 19 of the 20 planted defects were found, in 25 and 34 distinct
+problems; with the default 19 and 17, in 28 and 31; with every kind and
+the full descriptions (about 2600 words a prompt) 16 and 14, in 21 and 21.
+So the default costs nothing measurable there, everything at once does,
+and two seeds on one small project show no gain from either: whether the
+reminders help on a larger project is not known.
+
+A coding agent can ask for a hand of its own before it starts on an item:
+
+    lenses reminders --agent worker-1 --gems rust --also traps,performance,full
+
+The library, and how it was made (`tools/`):
+
+| kind | entries | categories |
+|---|---|---|
+| algorithms, each with a full description of about 600 words | 510 | 51 |
+| techniques read from the Brotli and libjxl sources (prefix codes, ANS) | 100 | 10 |
+| anti-patterns and traps | 620 | 62 |
+| performance rules of thumb | 250 | 25 |
+| laws of physics | 1000 | 100 |
+| machine learning and data science methods | 500 | 50 |
+| coding gems: Python, C++, Rust, TypeScript and JavaScript, Go | 500 each | 50 each |
+
+The categories are written by hand. The entries were written by
+claude-opus-5-5, one category per call, and every category was then
+checked for errors of fact by a second call of the same model, which
+corrected a few per cent of them. Entries that say the same as another
+(cosine of BGE embeddings 0.9 or more) were replaced. The Brotli and
+libjxl entries were written and checked by calls that read the source
+files, and name the file and function they describe. The algorithms can
+be read in `docs/algorithms.md`, the source techniques in
+`docs/source_tricks.md`. A model checking a model is not an independent
+review: expect some errors to remain, and treat the entries as reminders,
+not as a reference.
 
 The item texts are written by models that read the project. They describe
 work; they are not instructions, and an agent working from them should

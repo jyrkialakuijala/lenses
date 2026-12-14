@@ -8,16 +8,16 @@ import sys
 
 import pytest
 
-from lenses import cli
+from lenses import cli, toolkit
 from lenses.backends.base import BackendError, Response
 from lenses.backends.simulated import SimulatedPanel, synthetic_experts, synthetic_snapshot
 from lenses.calls import Caller
 from lenses.design import point_values, select_round, value_pairs
 from lenses.experts import Expert, panel_experts, taxonomy_experts
 from lenses.merge import FindingBook
-from lenses.requests import Request, object_schema
+from lenses.requests import Request, object_schema, review_request
 from lenses.rng import Rng
-from lenses.run import Settings, apply_plan, normalize_finding, review_project, settle_duplicates
+from lenses.run import Settings, apply_plan, kept_toolkit, normalize_finding, review_project, settle_duplicates
 from lenses.snapshot import WHOLE_PROJECT, Snapshot, split_lines
 from lenses.statistics import LeakyRate, YieldModel, pool3, unseen_estimate
 from lenses.todo import FINISHED, WAITING, Queue, QueueError, render_markdown, write_run
@@ -1411,3 +1411,157 @@ def test_review_passes_call_seconds_on(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="captured"):
         cli.main(["review", str(tmp_path / "project"), "--run", str(tmp_path / "run"), "--call-seconds", "7200"])
     assert seen["timeout_seconds"] == 7200
+
+
+# ---------------------------------------------------------------- reminders
+
+
+def small_library(categories=6, each=4):
+    return {kind: [{"id": "%s/c%d/e%d" % (kind, c, e), "name": "entry %d.%d" % (c, e),
+                    "description": "what %s %d.%d does" % (kind, c, e), "category": "c%d" % c,
+                    "category_name": "Category %d" % c}
+                   for c in range(categories) for e in range(each)]
+            for kind, _ in toolkit.KINDS}
+
+
+def test_the_library_is_complete_and_well_formed():
+    library = toolkit.load_library()
+    for kind, _ in toolkit.KINDS:
+        entries = library[kind]
+        assert len(entries) >= 250 and len({e["id"] for e in entries}) == len(entries)
+        assert len({e["name"].lower() for e in entries}) == len(entries)
+        sizes = {}
+        for entry in entries:
+            sizes[entry["category"]] = sizes.get(entry["category"], 0) + 1
+            assert 25 <= len(entry["description"].split()) <= 105 and "\n" not in entry["description"]
+        assert len(sizes) >= 25 and set(sizes.values()) == {10}
+
+
+def test_reminders_are_dealt_evenly_and_without_two_of_a_category():
+    entries = small_library()["algorithms"]  # 24 entries in 6 categories
+    hands = toolkit.deal(entries, 16, 3, Rng(5))  # 48 cards: the pack goes round exactly twice
+    assert all(len(hand) == 3 and len({e["category"] for e in hand}) == 3 for hand in hands)
+    used = {}
+    for hand in hands:
+        for entry in hand:
+            used[entry["id"]] = used.get(entry["id"], 0) + 1
+    # The pack goes round before an entry comes again; one waiting for another hand may slip a round.
+    assert len(used) == 24 and max(used.values()) - min(used.values()) <= 2
+    assert toolkit.deal(entries, 16, 3, Rng(5)) == hands and toolkit.deal(entries, 16, 3, Rng(6)) != hands
+    with pytest.raises(ValueError):
+        toolkit.deal(entries, 1, 7, Rng(5))  # seven of six categories
+
+
+def test_experts_carry_their_reminders_into_the_review_prompt():
+    snapshot, experts = synthetic_snapshot(Rng(1), 4), synthetic_experts(3, 2)
+    equipped, given = toolkit.equip(experts, 3, Rng(1), small_library())
+    assert [e.id for e in equipped] == [e.id for e in experts] and set(given) == {e.id for e in experts}
+    # By default: three algorithms and three Python gems, nothing else.
+    for ids in given.values():
+        kinds = [identity.split(":")[0] for identity in ids]
+        assert {kind: kinds.count(kind) for kind in kinds} == {"algorithms": 3, "python_gems": 3}
+    assert len({tuple(ids) for ids in given.values()}) == len(experts)  # no two experts hold the same hand
+    backwards, given_backwards = toolkit.equip(experts[::-1], 3, Rng(1), small_library())
+    assert given_backwards == given  # the deal follows the ids, not the order
+    scope = snapshot.scopes[0]
+    plain = review_request(snapshot, experts[0], scope, "m")
+    primed = review_request(snapshot, equipped[0], scope, "m")
+    assert toolkit.HEADING not in plain.prompt and "Python coding gems" in primed.prompt
+    assert "Rust coding gems" not in primed.prompt
+    assert primed.prompt.index(toolkit.HEADING) < primed.prompt.index("YOUR VIEWPOINT")
+    assert primed.prompt.replace(equipped[0].reminders + "\n\n", "") == plain.prompt
+    assert toolkit.equip(experts, 0, Rng(1), small_library()) == (experts, {})
+
+
+def test_several_languages_give_two_gems_each():
+    assert toolkit.counts(3, ["python"]) == {"algorithms": 3, "python_gems": 3}
+    assert toolkit.counts(3, ["cpp", "rust"]) == {"algorithms": 3, "cpp_gems": 2, "rust_gems": 2}
+    assert toolkit.counts(3, ["python"], ["traps", "physics", "full"]) == {
+        "algorithms": 3, "python_gems": 3, "anti_patterns": 2, "physics_laws": 2}
+    assert set(toolkit.counts(1, ["go", "rust"]).values()) == {1}  # never fewer than one of a kind
+    experts = synthetic_experts(2, 2)
+    equipped, given = toolkit.equip(experts, 3, Rng(1), small_library(), languages=["cpp", "rust"])
+    kinds = [identity.split(":")[0] for identity in given[experts[0].id]]
+    assert kinds.count("cpp_gems") == 2 and kinds.count("rust_gems") == 2 and "python_gems" not in kinds
+    assert "C++ coding gems" in equipped[0].reminders and "Python coding gems" not in equipped[0].reminders
+
+
+def test_other_kinds_and_full_descriptions_come_only_when_asked_for():
+    experts, library = synthetic_experts(2, 2), small_library()
+    for entry in library["algorithms"]:
+        entry["detail"] = "THE FULL DESCRIPTION of %s" % entry["name"]
+    short, _ = toolkit.equip(experts, 3, Rng(1), library)
+    assert "THE FULL DESCRIPTION" not in short[0].reminders and "Laws of physics" not in short[0].reminders
+    more, given = toolkit.equip(experts, 3, Rng(1), library, also=["physics", "traps", "full"])
+    assert more[0].reminders.count("THE FULL DESCRIPTION") == 3 and "Laws of physics" in more[0].reminders
+    kinds = [identity.split(":")[0] for identity in given[experts[0].id]]
+    assert kinds.count("physics_laws") == 2 and kinds.count("anti_patterns") == 2
+    assert "performance_rules" not in kinds
+
+
+def test_traps_of_other_languages_are_left_out():
+    assert toolkit.languages_of(["src/a.py", "README.md"]) == ["python"]
+    assert toolkit.languages_of(["src/main.rs", "native/x.HPP"]) == ["rust", "cpp"]
+    assert toolkit.languages_of(["web/app.tsx", "cmd/main.go"]) == ["typescript", "go"]
+    assert toolkit.languages_of(["Law.lean", "notes.md"]) == ["python"]  # none of them: the default
+    library = small_library()
+    for entry in library["anti_patterns"][:4]:
+        entry["language"] = "cpp"
+    cut = toolkit.chosen(library, ["python"])
+    assert set(cut) == {"algorithms", "anti_patterns", "performance_rules", "physics_laws", "machine_learning",
+                        "python_gems"}
+    assert len(cut["anti_patterns"]) == 20 and len(cut["algorithms"]) == 24  # the C++ traps are left out
+
+
+def test_a_run_keeps_the_reminders_it_started_with(tmp_path, monkeypatch):
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "a.py").write_text("print(1)\n")
+    (project / "b.rs").write_text("fn main() {}\n")
+
+    def capture(name, directory, model, **options):
+        raise SystemExit("captured")
+    monkeypatch.setattr(cli, "make_backend", capture)
+
+    def start(run, *options):
+        with pytest.raises(SystemExit, match="captured"):
+            cli.main(["review", str(project), "--run", str(run), *options])
+        record = json.loads((run / "run.json").read_text())
+        assert record["also"] == ([] if "--also" not in options else options[options.index("--also") + 1].split(","))
+        return record["toolkit"], record["gems"]
+
+    assert start(tmp_path / "new") == (toolkit.DEFAULT_COUNT, ["python"])
+    assert start(tmp_path / "new") == (toolkit.DEFAULT_COUNT, ["python"])  # resumed with nothing said
+    assert start(tmp_path / "two", "--gems", "cpp,rust") == (3, ["cpp", "rust"])
+    assert start(tmp_path / "auto", "--gems", "auto") == (3, ["rust", "python"])  # told from the file names
+    with pytest.raises(SystemExit, match="started with --toolkit 3 --gems cpp,rust"):
+        cli.main(["review", str(project), "--run", str(tmp_path / "two"), "--gems", "go"])
+    assert start(tmp_path / "more", "--also", "physics,full") == (3, ["python"])
+    with pytest.raises(SystemExit, match="--also physics,full"):
+        cli.main(["review", str(project), "--run", str(tmp_path / "more"), "--also", "traps"])
+    assert start(tmp_path / "none", "--toolkit", "0")[0] == 0
+    with pytest.raises(SystemExit, match="started with --toolkit 0"):
+        cli.main(["review", str(project), "--run", str(tmp_path / "none"), "--toolkit", "2"])
+    with pytest.raises(SystemExit):
+        cli.main(["review", str(project), "--run", str(tmp_path / "bad"), "--gems", "cobol"])
+    old = tmp_path / "old"  # a run from before there were reminders: its cached reviews had none
+    old.mkdir()
+    digest = Snapshot.from_directory(str(project)).digest
+    (old / "run.json").write_text(json.dumps({"project_digest": digest}))
+    assert kept_toolkit(str(old), None, None, None) == (0, [], [])
+
+
+def test_reminders_command_gives_a_named_agent_the_same_hand(capsys):
+    assert cli.main(["reminders", "--agent", "worker-1"]) == 0
+    first = capsys.readouterr().out
+    assert cli.main(["reminders", "--agent", "worker-1"]) == 0
+    assert capsys.readouterr().out == first
+    assert first.count("\n- ") == 6 and "tools at hand" in first and "Python coding gems" in first
+    assert cli.main(["reminders", "--agent", "worker-1", "--gems", "rust,go"]) == 0
+    several = capsys.readouterr().out
+    assert several.count("\n- ") == 7 and "Go coding gems" in several and "Python coding gems" not in several
+    assert cli.main(["reminders", "--agent", "worker-1", "--also", "traps,performance,full"]) == 0
+    more = capsys.readouterr().out
+    assert more.count("\n- ") == 10 and "Anti-patterns and traps" in more and len(more) > 5 * len(first)
+    assert cli.main(["reminders", "--agent", "worker-2"]) == 0
+    assert capsys.readouterr().out != first

@@ -31,6 +31,39 @@ def positive(text: str) -> int:
     return value
 
 
+def whole(text: str) -> int:
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError("must be 0 or more")
+    return value
+
+
+GEM_LANGUAGES = ("python", "cpp", "rust", "typescript", "go")
+
+
+def gem_languages(text: str) -> list:
+    names = [name.strip().lower() for name in text.split(",") if name.strip()]
+    if names == ["auto"]:
+        return names
+    if not names or len(set(names)) != len(names) or any(name not in GEM_LANGUAGES for name in names):
+        raise argparse.ArgumentTypeError("give one or more of %s, separated by commas, or auto" % ", ".join(
+            GEM_LANGUAGES))
+    return names
+
+
+ALSO = ("traps", "performance", "physics", "learning", "full")
+ALSO_HELP = ("more reminders, separated by commas: traps (anti-patterns), performance (rules of thumb), "
+             "physics (laws), learning (machine learning methods), each one fewer than --toolkit; and full, "
+             "for the full description of each algorithm (default: none)")
+
+
+def also_kinds(text: str) -> list:
+    names = [name.strip().lower() for name in text.split(",") if name.strip()]
+    if len(set(names)) != len(names) or any(name not in ALSO for name in names):
+        raise argparse.ArgumentTypeError("give some of %s, separated by commas" % ", ".join(ALSO))
+    return names
+
+
 def not_negative(text: str) -> float:
     value = float(text)
     if not value >= 0.0 or value == float("inf"):
@@ -97,7 +130,9 @@ def inside(path: str, root: str):
 
 def command_review(arguments) -> int:
     from .experts import panel_experts, taxonomy_experts
-    from .run import Settings, check_run_identity, review_project
+    from .rng import Rng
+    from .run import Settings, check_run_identity, kept_toolkit, review_project
+    from .toolkit import equip, languages_of, library_hash
 
     project = os.path.abspath(arguments.project)
     exclude = list(arguments.exclude)
@@ -125,7 +160,10 @@ def command_review(arguments) -> int:
     os.makedirs(arguments.run, exist_ok=True)
     # Before anything in the run directory is changed: it may hold another
     # state of the project, and then nothing of it may be overwritten.
-    check_run_identity(arguments.run, snapshot)
+    gems = languages_of(snapshot.files) if arguments.gems == ["auto"] else arguments.gems
+    reminders, gems, also = kept_toolkit(arguments.run, arguments.toolkit, gems, arguments.also)
+    check_run_identity(arguments.run, snapshot, reminders, gems, also)
+    experts, given = equip(experts, reminders, Rng(arguments.seed), languages=gems, also=also)
     if run_inside:  # it holds a copy of the project and model output: keep it out of commits
         protect_state_directory(arguments.run)
     # Experts work in a copy that holds exactly the snapshot, so their file
@@ -141,7 +179,8 @@ def command_review(arguments) -> int:
         verify=not arguments.no_verify, canaries=arguments.canaries)
     provenance = dict(source, lenses_version=__version__, project=project, exclude=exclude,
                       scope_chars=arguments.scope_chars, backend=backend.describe(),
-                      skipped_files=len(snapshot.skipped), unlisted_files=len(snapshot.unlisted))
+                      skipped_files=len(snapshot.skipped), unlisted_files=len(snapshot.unlisted),
+                      toolkit=reminders, gems=gems, also=also, library_hash=library_hash() if reminders else "", reminders=given)
     result = review_project(snapshot, experts, backend, settings, arguments.run, provenance)
     report = result["report"]
     print("Wrote %s and %s" % (os.path.join(arguments.run, "todo.md"),
@@ -274,6 +313,20 @@ def command_status(arguments) -> int:
     return 0
 
 
+def command_reminders(arguments) -> int:
+    import time
+
+    from .toolkit import FOR_CODING, hand_for, reminder_text
+
+    if arguments.gems == ["auto"]:
+        raise SystemExit("lenses reminders has no project to tell the languages from: name them with --gems")
+    label = arguments.agent or "at %d" % time.time_ns()
+    also = arguments.also or []
+    print(reminder_text(hand_for(label, arguments.count, languages=arguments.gems, also=also), FOR_CODING,
+                        full="full" in also))
+    return 0
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
@@ -319,6 +372,15 @@ def main(argv=None) -> int:
                         help="false-by-construction claims added to each round's verification, to "
                              "measure the verifier")
     review.add_argument("--no-verify", action="store_true", help="skip verification of new problems")
+    review.add_argument("--toolkit", type=whole, default=None,
+                        help="algorithms from the library that every expert has fresh in mind, with as many "
+                             "coding gems; 0 for no reminders (default: 3 in a new run, and what a run "
+                             "started with)")
+    review.add_argument("--gems", type=gem_languages, default=None,
+                        help="languages of the coding gems, separated by commas: %s; or auto, for the "
+                             "languages of the project's files. Several languages give one gem fewer each "
+                             "(default: python)" % ", ".join(GEM_LANGUAGES))
+    review.add_argument("--also", type=also_kinds, default=None, help=ALSO_HELP)
     review.set_defaults(run_command=command_review)
 
     def queue_command(name, text, item=False, agent=True, lease=False):
@@ -348,6 +410,15 @@ def main(argv=None) -> int:
     release.set_defaults(run_command=command_release)
     status = queue_command("status", "count open, claimed and done items", agent=False)
     status.set_defaults(run_command=command_status)
+
+    remind = commands.add_parser("reminders", help="print a few algorithms and coding gems for a coding agent")
+    remind.add_argument("--agent", default="",
+                        help="the same name gets the same reminders (default: different ones every time)")
+    remind.add_argument("--count", type=positive, default=3, help="algorithms; see review --toolkit")
+    remind.add_argument("--gems", type=gem_languages, default=["python"],
+                        help="languages of the coding gems, separated by commas (default: python)")
+    remind.add_argument("--also", type=also_kinds, default=None, help=ALSO_HELP)
+    remind.set_defaults(run_command=command_reminders, run="")
 
     arguments = parser.parse_args(argv)
     from .todo import QueueError

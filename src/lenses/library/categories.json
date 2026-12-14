@@ -1,0 +1,2745 @@
+{
+ "comment": "Written by hand. tools/build_library.py fills every category with entries and writes one file per kind.",
+ "algorithms": [
+  {
+   "id": "sorting-selection",
+   "name": "Sorting and selection",
+   "scope": "comparison sorts, stability, partial sorting, order statistics, sorting networks, external merge sort"
+  },
+  {
+   "id": "ordered-search",
+   "name": "Searching ordered data",
+   "scope": "binary search and its boundary variants, exponential and interpolation search, search on the answer, fractional cascading"
+  },
+  {
+   "id": "hashing",
+   "name": "Hashing and hash tables",
+   "scope": "open addressing, Robin Hood and cuckoo hashing, universal and perfect hashing, rolling hashes, hash flooding"
+  },
+  {
+   "id": "sketches",
+   "name": "Probabilistic sketches",
+   "scope": "Bloom and cuckoo filters, HyperLogLog, count-min sketch, MinHash, quantile sketches"
+  },
+  {
+   "id": "priority-queues",
+   "name": "Heaps and priority queues",
+   "scope": "binary and d-ary heaps, pairing and Fibonacci heaps, indexed heaps with decrease-key, monotone and bucket queues"
+  },
+  {
+   "id": "search-trees",
+   "name": "Balanced search trees and ordered maps",
+   "scope": "red-black, AVL, B-trees, treaps, splay trees, skip lists, order-statistic and interval trees"
+  },
+  {
+   "id": "tries",
+   "name": "Tries and string dictionaries",
+   "scope": "tries, radix trees, ternary search trees, Aho-Corasick, DAWG, double-array tries, longest-prefix match"
+  },
+  {
+   "id": "string-matching",
+   "name": "String matching",
+   "scope": "KMP, Z-function, Boyer-Moore, Rabin-Karp, bit-parallel matching, regular expression engines"
+  },
+  {
+   "id": "text-indexing",
+   "name": "Suffix structures and text indexing",
+   "scope": "suffix arrays and trees, LCP arrays, suffix automata, FM-index, inverted indexes, n-gram indexes"
+  },
+  {
+   "id": "sequence-comparison",
+   "name": "Sequence comparison and diffing",
+   "scope": "edit distance, longest common subsequence, Myers diff, sequence alignment, patience diff, rsync rolling checksum"
+  },
+  {
+   "id": "range-queries",
+   "name": "Range-query structures",
+   "scope": "prefix sums, Fenwick trees, segment trees with lazy propagation, sparse tables, sqrt decomposition, Mo's algorithm"
+  },
+  {
+   "id": "disjoint-sets",
+   "name": "Disjoint sets and connectivity",
+   "scope": "union-find with path compression, offline connectivity, bridges and articulation points, strongly connected components"
+  },
+  {
+   "id": "graph-traversal",
+   "name": "Graph traversal and ordering",
+   "scope": "breadth-first and depth-first search, topological order, cycle detection, Euler tours, lowest common ancestor, bipartiteness"
+  },
+  {
+   "id": "shortest-paths",
+   "name": "Shortest paths",
+   "scope": "Dijkstra, Bellman-Ford, Floyd-Warshall, Johnson, 0-1 BFS, contraction hierarchies, negative cycles"
+  },
+  {
+   "id": "heuristic-search",
+   "name": "Heuristic and game-tree search",
+   "scope": "A*, IDA*, bidirectional search, beam search, minimax with alpha-beta, Monte Carlo tree search, admissible heuristics"
+  },
+  {
+   "id": "spanning-trees-cuts",
+   "name": "Spanning trees and cuts",
+   "scope": "Kruskal, Prim, Boruvka, minimum cut, Steiner tree approximations, cut and cycle properties"
+  },
+  {
+   "id": "flow-matching",
+   "name": "Network flow and matching",
+   "scope": "Ford-Fulkerson, Dinic, push-relabel, min-cost flow, bipartite matching, Hungarian algorithm, stable matching"
+  },
+  {
+   "id": "dynamic-programming",
+   "name": "Dynamic programming",
+   "scope": "memoisation and tabulation, knapsack, interval and tree DP, bitmask DP, convex-hull trick, Knuth and divide-and-conquer optimisation"
+  },
+  {
+   "id": "greedy-divide-conquer",
+   "name": "Greedy methods and divide and conquer",
+   "scope": "exchange arguments, interval scheduling, Huffman's argument, matroids, master theorem, Karatsuba, meet in the middle"
+  },
+  {
+   "id": "backtracking-constraints",
+   "name": "Backtracking and constraint solving",
+   "scope": "backtracking with pruning, branch and bound, SAT solving with clause learning, constraint propagation, dancing links, unification"
+  },
+  {
+   "id": "computational-geometry",
+   "name": "Computational geometry",
+   "scope": "orientation predicates, convex hull, sweep line, segment intersection, closest pair, Voronoi and Delaunay, robust arithmetic"
+  },
+  {
+   "id": "spatial-indexing",
+   "name": "Spatial indexing",
+   "scope": "uniform grids, quadtrees and octrees, k-d trees, R-trees, bounding volume hierarchies, space-filling curves, geohashes"
+  },
+  {
+   "id": "bucketing-radix",
+   "name": "Bucketing, counting and radix techniques",
+   "scope": "counting sort, radix sort, bucket sort, histograms, pigeonhole arguments, bucketed timers, coordinate compression"
+  },
+  {
+   "id": "sliding-windows",
+   "name": "Sliding windows and two pointers",
+   "scope": "two-pointer scans, sliding-window aggregates, monotonic stacks and queues, ring buffers, Floyd's cycle finding"
+  },
+  {
+   "id": "bit-structures",
+   "name": "Bit manipulation and succinct structures",
+   "scope": "bitsets, population count, bit scans, subset enumeration, Gray codes, rank and select, wavelet trees, Elias-Fano"
+  },
+  {
+   "id": "persistent-structures",
+   "name": "Persistent and functional data structures",
+   "scope": "path copying, persistent vectors and hash tries, ropes, finger trees, zippers, copy-on-write, structural sharing"
+  },
+  {
+   "id": "number-theory",
+   "name": "Number theory and modular arithmetic",
+   "scope": "Euclid's algorithm, modular exponentiation and inverse, Chinese remainder theorem, primality tests, sieves, Montgomery multiplication"
+  },
+  {
+   "id": "public-key-cryptography",
+   "name": "Elliptic curves and public-key cryptography",
+   "scope": "elliptic-curve group law and scalar multiplication, Diffie-Hellman, RSA, signatures, pairings, constant-time implementation"
+  },
+  {
+   "id": "symmetric-cryptography",
+   "name": "Symmetric cryptography and hash constructions",
+   "scope": "block-cipher modes, authenticated encryption, stream ciphers, Merkle-Damgard and sponge hashes, MACs, key derivation, Merkle trees"
+  },
+  {
+   "id": "spectral-transforms",
+   "name": "Fourier and spectral transforms",
+   "scope": "FFT, number-theoretic transform, convolution by transform, discrete cosine transform, windowing, wavelets, Goertzel"
+  },
+  {
+   "id": "butterfly-networks",
+   "name": "Butterfly computations and fast transforms by halving",
+   "scope": "the butterfly as a two-input two-output step applied in log n layers: Cooley-Tukey and Gentleman-Sande FFT butterflies, bit-reversal permutation, fast Walsh-Hadamard transform, fast DCT factorisations and lifting steps, Haar and lifting wavelets, subset-sum (zeta and Moebius) transforms, bitonic and odd-even merge sorting networks, Benes permutation networks, butterfly mixing layers in hash functions and ciphers"
+  },
+  {
+   "id": "signal-filters",
+   "name": "Digital filters and signal processing",
+   "scope": "one-pole smoothers, biquads, FIR design, resampling and aliasing, Kalman filter, envelope followers, delay lines"
+  },
+  {
+   "id": "numerical-linear-algebra",
+   "name": "Numerical linear algebra",
+   "scope": "LU, QR and Cholesky factorisation, least squares, conjugate gradient, eigenvalue iteration, SVD, conditioning, sparse formats"
+  },
+  {
+   "id": "numerical-methods",
+   "name": "Numerical methods and floating point",
+   "scope": "root finding, quadrature, ODE integration, interpolation, compensated summation, cancellation, automatic differentiation"
+  },
+  {
+   "id": "optimisation",
+   "name": "Mathematical optimisation",
+   "scope": "gradient descent and momentum, Newton and quasi-Newton, simplex, interior point, Lagrange duality, regularisation, line search"
+  },
+  {
+   "id": "randomised-algorithms",
+   "name": "Randomised algorithms and random numbers",
+   "scope": "reservoir sampling, shuffling, alias method, rejection sampling, Monte Carlo and Las Vegas, generators and seeding, hashing by random projection"
+  },
+  {
+   "id": "entropy-coding",
+   "name": "Entropy coding",
+   "scope": "Huffman, canonical codes, arithmetic and range coding, asymmetric numeral systems, Golomb and Elias codes, adaptive models"
+  },
+  {
+   "id": "compression-modelling",
+   "name": "Compression modelling and transforms",
+   "scope": "LZ77 and LZ78 parsing, Burrows-Wheeler transform, move-to-front, context mixing, delta and run-length coding, dictionary coding"
+  },
+  {
+   "id": "error-correction",
+   "name": "Error detection and correction",
+   "scope": "parity and checksums, CRC, Hamming codes, Reed-Solomon, convolutional codes and Viterbi, LDPC, erasure coding"
+  },
+  {
+   "id": "caching",
+   "name": "Caching and eviction",
+   "scope": "LRU, LFU, CLOCK, ARC, TinyLFU admission, write-through and write-back, cache stampede, memoisation tables"
+  },
+  {
+   "id": "memory-management",
+   "name": "Memory allocation and garbage collection",
+   "scope": "free lists, buddy and slab allocators, arenas, reference counting, mark-sweep, copying and generational collection, fragmentation"
+  },
+  {
+   "id": "concurrency",
+   "name": "Concurrency primitives and lock-free structures",
+   "scope": "mutexes and condition variables, compare-and-swap, ABA, hazard pointers and epochs, read-copy-update, work stealing, seqlocks"
+  },
+  {
+   "id": "consensus-replication",
+   "name": "Consensus and replication",
+   "scope": "Paxos, Raft, two-phase commit, quorums, leader election, Byzantine agreement, linearisability, chain replication"
+  },
+  {
+   "id": "distributed-data",
+   "name": "Distributed data techniques",
+   "scope": "consistent and rendezvous hashing, vector and hybrid clocks, CRDTs, gossip, anti-entropy with Merkle trees, snapshots"
+  },
+  {
+   "id": "scheduling-rate-limiting",
+   "name": "Scheduling and rate limiting",
+   "scope": "token and leaky buckets, round robin and fair queuing, earliest deadline first, timer wheels, exponential back-off, congestion control"
+  },
+  {
+   "id": "streaming-online",
+   "name": "Streaming and online algorithms",
+   "scope": "heavy hitters, sliding-window statistics, online selection, competitive analysis, exponential moving averages, change detection"
+  },
+  {
+   "id": "storage-engines",
+   "name": "External memory and storage engines",
+   "scope": "B+ trees, log-structured merge trees, write-ahead logging, buffer pools, compaction, copy-on-write trees, crash recovery"
+  },
+  {
+   "id": "query-processing",
+   "name": "Database query processing",
+   "scope": "hash, merge and nested-loop joins, query planning, secondary indexes, multiversion concurrency control, two-phase locking, vectorised execution"
+  },
+  {
+   "id": "parsing",
+   "name": "Parsing and formal languages",
+   "scope": "finite automata and their construction, recursive descent, Pratt parsing, LR and Earley parsing, PEG and packrat, lexing"
+  },
+  {
+   "id": "compiler-analysis",
+   "name": "Compiler analysis and optimisation",
+   "scope": "static single assignment, dataflow analysis, dominators, register allocation, type inference, inlining, common-subexpression elimination"
+  },
+  {
+   "id": "machine-learning",
+   "name": "Machine learning fundamentals",
+   "scope": "backpropagation, stochastic gradient methods, k-means, decision trees and boosting, nearest neighbours, expectation maximisation, cross-validation"
+  }
+ ],
+ "rust_gems": [
+  {
+   "id": "ownership-moves",
+   "name": "Ownership and moves",
+   "scope": "move semantics, Copy against Clone, partial moves, mem::take and mem::replace, passing by value against by reference"
+  },
+  {
+   "id": "borrowing-lifetimes",
+   "name": "Borrowing and lifetimes",
+   "scope": "lifetime elision, two-phase borrows, splitting borrows, lifetime bounds, variance, self-referential pitfalls"
+  },
+  {
+   "id": "interior-mutability",
+   "name": "Interior mutability",
+   "scope": "Cell, RefCell, OnceCell and LazyLock, UnsafeCell, borrow panics at run time, choosing the weakest tool"
+  },
+  {
+   "id": "smart-pointers",
+   "name": "Smart pointers",
+   "scope": "Box, Rc and Arc, Weak and cycles, Cow, make_mut, Deref, custom pointer types"
+  },
+  {
+   "id": "iterators",
+   "name": "Iterators and adapters",
+   "scope": "lazy adapters, fold and try_fold, peekable, windows and chunks, collect targets, implementing Iterator, size hints"
+  },
+  {
+   "id": "closures",
+   "name": "Closures and function traits",
+   "scope": "Fn, FnMut and FnOnce, move closures, returning closures, function pointers, capture rules"
+  },
+  {
+   "id": "pattern-matching",
+   "name": "Pattern matching and destructuring",
+   "scope": "match ergonomics, guards, bindings with @, let-else, slice patterns, matches!, exhaustiveness"
+  },
+  {
+   "id": "data-modelling",
+   "name": "Enums and data modelling",
+   "scope": "sum types, making illegal states unrepresentable, non_exhaustive, enum sizes, state machines as enums"
+  },
+  {
+   "id": "option-result",
+   "name": "Option and Result combinators",
+   "scope": "map, and_then, ok_or, transpose, the question-mark operator, collecting into Result, take and replace"
+  },
+  {
+   "id": "error-design",
+   "name": "Error handling design",
+   "scope": "error enums, From conversions, adding context, source chains, panics against errors, library against application errors"
+  },
+  {
+   "id": "traits-generics",
+   "name": "Traits and generics",
+   "scope": "trait bounds, where clauses, blanket implementations, coherence and the orphan rule, monomorphisation cost, impl Trait"
+  },
+  {
+   "id": "dynamic-dispatch",
+   "name": "Trait objects and dynamic dispatch",
+   "scope": "dyn Trait, object safety, vtables and fat pointers, Any and downcasting, enum dispatch, trait upcasting"
+  },
+  {
+   "id": "type-level",
+   "name": "Associated types and type-level programming",
+   "scope": "associated types against type parameters, generic associated types, higher-ranked trait bounds, marker traits, sealed traits"
+  },
+  {
+   "id": "newtypes-typestate",
+   "name": "Newtypes, typestate and phantom types",
+   "scope": "newtype wrappers, units in types, typestate builders, PhantomData, zero-sized types, validated construction"
+  },
+  {
+   "id": "conversions",
+   "name": "Conversion traits",
+   "scope": "From and Into, TryFrom, AsRef and Borrow, ToOwned, FromStr, as casts against checked conversions"
+  },
+  {
+   "id": "strings-text",
+   "name": "Strings and text",
+   "scope": "String against str, UTF-8 boundaries, char against byte against grapheme, OsStr and Path, formatting, avoiding allocation in text work"
+  },
+  {
+   "id": "slices-vectors",
+   "name": "Slices, arrays and vectors",
+   "scope": "split_at_mut, chunks_exact, retain and drain, swap_remove, sort variants, binary search on slices, capacity control"
+  },
+  {
+   "id": "collections",
+   "name": "Maps, sets and queues",
+   "scope": "the entry API, BTreeMap ranges, VecDeque, BinaryHeap with Reverse, hasher choice, iteration order, key borrowing"
+  },
+  {
+   "id": "integer-arithmetic",
+   "name": "Integer arithmetic",
+   "scope": "overflow in debug and release, checked, wrapping and saturating operations, lossy casts, usize against u64, NonZero types"
+  },
+  {
+   "id": "floating-point",
+   "name": "Floating point",
+   "scope": "NaN and ordering, total_cmp, mul_add, comparisons with tolerance, casts to integers, summation error"
+  },
+  {
+   "id": "bit-tricks",
+   "name": "Bit manipulation",
+   "scope": "count_ones and leading_zeros, rotations, masks and shifts, bit flags, endianness conversion, packing fields"
+  },
+  {
+   "id": "memory-layout",
+   "name": "Memory layout and representation",
+   "scope": "repr attributes, niche optimisation, size and alignment, padding, enum discriminants, zero-sized types, Box of slices"
+  },
+  {
+   "id": "unsafe-soundness",
+   "name": "Unsafe code and soundness",
+   "scope": "safety invariants and comments, MaybeUninit, aliasing rules, undefined behaviour, encapsulating unsafe, Miri"
+  },
+  {
+   "id": "raw-pointers-ffi",
+   "name": "Raw pointers and foreign functions",
+   "scope": "extern functions, repr(C), CString and CStr, ownership across the boundary, callbacks, unwinding across FFI, bindgen"
+  },
+  {
+   "id": "threads",
+   "name": "Threads, Send and Sync",
+   "scope": "spawn and join, scoped threads, Send and Sync reasoning, thread-local storage, panics in threads, thread pools"
+  },
+  {
+   "id": "locks-atomics",
+   "name": "Locks, atomics and memory ordering",
+   "scope": "Mutex and RwLock, poisoning, lock ordering and deadlock, atomic orderings, Condvar, compare_exchange loops, guards held too long"
+  },
+  {
+   "id": "channels",
+   "name": "Channels and message passing",
+   "scope": "mpsc, bounded against unbounded channels, back-pressure, shutdown by dropping senders, select, actor patterns"
+  },
+  {
+   "id": "async-fundamentals",
+   "name": "Async fundamentals",
+   "scope": "futures as state machines, Pin and Unpin, wakers, cancellation at await points, Send futures, async in traits"
+  },
+  {
+   "id": "async-practice",
+   "name": "Async runtime practice",
+   "scope": "blocking inside async, spawn and JoinSet, select and cancellation safety, timeouts, locks across await, bounded concurrency"
+  },
+  {
+   "id": "data-parallelism",
+   "name": "Data parallelism",
+   "scope": "parallel iterators, chunked work, false sharing, reductions, determinism under parallelism, per-thread state"
+  },
+  {
+   "id": "simd",
+   "name": "SIMD and vectorisation",
+   "scope": "writing loops that autovectorise, chunks_exact with remainders, target features and run-time detection, portable SIMD, alignment"
+  },
+  {
+   "id": "allocation-avoidance",
+   "name": "Avoiding allocation",
+   "scope": "reusing buffers, with_capacity, small-vector and arena techniques, Cow, borrowing instead of cloning, in-place collection"
+  },
+  {
+   "id": "hot-loops",
+   "name": "Hot-loop performance",
+   "scope": "bounds-check elimination, inlining attributes, branch behaviour, cache-friendly layout, iterators against indexing, codegen units and LTO"
+  },
+  {
+   "id": "measuring",
+   "name": "Benchmarking and profiling",
+   "scope": "black_box, statistical benchmarks, release profiles with debug info, flame graphs, allocation profiling, measuring compile time"
+  },
+  {
+   "id": "declarative-macros",
+   "name": "Declarative macros",
+   "scope": "macro_rules patterns, repetition, hygiene, token-tree munching, internal rules, exporting macros, when a function is better"
+  },
+  {
+   "id": "procedural-macros",
+   "name": "Procedural macros and derives",
+   "scope": "derive macros, attribute macros, syn and quote, spans and error reporting, hygiene, compile-time cost"
+  },
+  {
+   "id": "const-evaluation",
+   "name": "Const evaluation and const generics",
+   "scope": "const fn, const generics, static against const, compile-time assertions, lookup tables built at compile time"
+  },
+  {
+   "id": "api-design",
+   "name": "Modules, visibility and API design",
+   "scope": "pub(crate), re-exports, builders, sealed traits, must_use, accepting generic inputs, semver hazards"
+  },
+  {
+   "id": "drop-raii",
+   "name": "Drop, RAII and scope guards",
+   "scope": "drop order, guards, ManuallyDrop and mem::forget, drop of temporaries, panic safety, fallible cleanup"
+  },
+  {
+   "id": "testing",
+   "name": "Testing",
+   "scope": "unit and integration tests, doc tests, property tests, fuzzing, Miri and sanitizers, loom for concurrency, snapshot tests"
+  },
+  {
+   "id": "cargo",
+   "name": "Cargo, features and workspaces",
+   "scope": "feature unification, optional dependencies, workspaces, profiles, lock files, minimum supported version, dependency auditing"
+  },
+  {
+   "id": "conditional-compilation",
+   "name": "Build scripts and conditional compilation",
+   "scope": "cfg attributes, cfg!, build.rs, target-specific code, portability between platforms, generated code"
+  },
+  {
+   "id": "serialisation",
+   "name": "Serialisation",
+   "scope": "serde attributes, untagged and tagged enums, zero-copy deserialisation, versioned formats, custom implementations, untrusted input"
+  },
+  {
+   "id": "input-output",
+   "name": "Input, output and files",
+   "scope": "BufReader and BufWriter, Read and Write traits, flushing and fsync, atomic file replacement, paths, memory maps"
+  },
+  {
+   "id": "binary-parsing",
+   "name": "Parsing and binary data",
+   "scope": "from_le_bytes, parser combinators, length-prefixed data, bounds on untrusted lengths, cursor patterns, zero-copy views"
+  },
+  {
+   "id": "no-std",
+   "name": "no_std, embedded and allocators",
+   "scope": "core against alloc against std, panic handlers, global and custom allocators, fixed-capacity collections, interrupts and volatile access"
+  },
+  {
+   "id": "lints-tooling",
+   "name": "Lints and tooling",
+   "scope": "clippy lint groups, deny against warn, rustfmt, cargo expand, rustdoc lints, unused-result and unsafe lints"
+  },
+  {
+   "id": "time-randomness-hashing",
+   "name": "Time, randomness and hashing",
+   "scope": "Instant against SystemTime, Duration arithmetic, seeding generators, Hash and Eq consistency, hasher selection, reproducibility"
+  },
+  {
+   "id": "processes-command-line",
+   "name": "Processes and the command line",
+   "scope": "argument parsing, exit codes, environment variables, child processes and pipes, signals, standard streams and broken pipes"
+  },
+  {
+   "id": "panics-debugging",
+   "name": "Panics, logging and debugging",
+   "scope": "unwrap against expect, panic strategies, catch_unwind, backtraces, dbg!, structured logging, debug assertions"
+  }
+ ],
+ "cpp_gems": [
+  {
+   "id": "value-categories",
+   "name": "Value categories and moves",
+   "scope": "lvalues and rvalues, std::move and std::forward, moved-from states, copy elision and return value optimisation, reference collapsing"
+  },
+  {
+   "id": "special-members",
+   "name": "Special member functions",
+   "scope": "rule of zero, three and five, defaulted and deleted members, copy-and-swap, noexcept moves, implicit generation rules"
+  },
+  {
+   "id": "raii-resources",
+   "name": "RAII and resource handles",
+   "scope": "constructors acquire and destructors release, scope guards, handles for files and locks, destruction order, exceptions in destructors"
+  },
+  {
+   "id": "smart-pointers",
+   "name": "Smart pointers",
+   "scope": "unique_ptr with custom deleters, shared_ptr and weak_ptr, make_shared, enable_shared_from_this, aliasing constructor, ownership in interfaces"
+  },
+  {
+   "id": "references-lifetimes",
+   "name": "References and object lifetimes",
+   "scope": "dangling references, lifetime extension of temporaries, references in range-for, returning references, string_view and span as borrowed views"
+  },
+  {
+   "id": "const-correctness",
+   "name": "Const correctness and immutability",
+   "scope": "const member functions, mutable, const propagation through pointers, constexpr against const, logical against bitwise constness"
+  },
+  {
+   "id": "initialisation",
+   "name": "Initialisation",
+   "scope": "brace initialisation and narrowing, initializer_list pitfalls, aggregate and designated initialisers, member initialiser order, static initialisation order"
+  },
+  {
+   "id": "type-deduction",
+   "name": "Type deduction",
+   "scope": "auto and decltype rules, decltype(auto), structured bindings, class template argument deduction, deduction guides, proxies with auto"
+  },
+  {
+   "id": "templates",
+   "name": "Templates and generic code",
+   "scope": "function and class templates, specialisation, two-phase lookup, dependent names, variadic templates and fold expressions, code bloat"
+  },
+  {
+   "id": "concepts-constraints",
+   "name": "Concepts and constraints",
+   "scope": "requires clauses, standard concepts, SFINAE and enable_if, detection idiom, constraining overload sets, readable errors"
+  },
+  {
+   "id": "compile-time",
+   "name": "Compile-time computation",
+   "scope": "constexpr and consteval functions, if constexpr, constinit, static_assert, compile-time tables, type traits"
+  },
+  {
+   "id": "metaprogramming",
+   "name": "Type-level metaprogramming",
+   "scope": "type lists, tag dispatch, CRTP, traits classes, std::void_t, policy-based design, expression templates"
+  },
+  {
+   "id": "lambdas",
+   "name": "Lambdas and callables",
+   "scope": "capture by value and reference, init captures, generic lambdas, mutable lambdas, std::function against templates, function_ref and move-only callables"
+  },
+  {
+   "id": "overloading",
+   "name": "Overload resolution and operators",
+   "scope": "overload ranking, implicit conversions, explicit constructors, operator overloading conventions, the spaceship operator, hidden friends and ADL"
+  },
+  {
+   "id": "inheritance-polymorphism",
+   "name": "Inheritance and run-time polymorphism",
+   "scope": "virtual functions and override, virtual destructors, slicing, non-virtual interface, multiple inheritance, type erasure"
+  },
+  {
+   "id": "sum-types",
+   "name": "Variants, optionals and expected",
+   "scope": "std::variant with std::visit, the overloaded idiom, std::optional, std::expected, std::any, monadic operations"
+  },
+  {
+   "id": "error-handling",
+   "name": "Error handling and exception safety",
+   "scope": "exception safety guarantees, noexcept, error codes against exceptions, std::error_code, terminate paths, strong guarantee by copy-and-swap"
+  },
+  {
+   "id": "containers-sequences",
+   "name": "Sequence containers",
+   "scope": "vector growth and invalidation, reserve and shrink, deque, array, erase-remove and std::erase_if, emplace against push, vector<bool>"
+  },
+  {
+   "id": "containers-associative",
+   "name": "Associative containers",
+   "scope": "map and unordered_map, heterogeneous lookup, try_emplace and insert_or_assign, node handles, custom hashes and comparators, flat maps"
+  },
+  {
+   "id": "iterators-ranges",
+   "name": "Iterators and ranges",
+   "scope": "iterator categories and invalidation, range adaptors and views, dangling range protection, projections, sentinels, lazy pipelines"
+  },
+  {
+   "id": "algorithms-library",
+   "name": "Standard algorithms",
+   "scope": "sort and stable_sort, nth_element and partial_sort, lower_bound, accumulate and reduce, rotate and partition, strict weak ordering"
+  },
+  {
+   "id": "strings-text",
+   "name": "Strings and text",
+   "scope": "std::string and small-string optimisation, string_view hazards, from_chars and to_chars, std::format, Unicode and char8_t, avoiding temporaries"
+  },
+  {
+   "id": "integer-arithmetic",
+   "name": "Integer arithmetic",
+   "scope": "signed overflow as undefined behaviour, integer promotions, signed against unsigned comparison, size_t and ptrdiff_t, safe comparison functions, narrowing"
+  },
+  {
+   "id": "floating-point",
+   "name": "Floating point",
+   "scope": "NaN handling, comparison with tolerance, fused multiply-add, fast-math hazards, rounding modes, conversions to integers, summation error"
+  },
+  {
+   "id": "bit-manipulation",
+   "name": "Bit manipulation",
+   "scope": "the <bit> header: popcount, countl_zero, rotl, bit_cast, has_single_bit; bit fields, masks, endianness and byteswap"
+  },
+  {
+   "id": "undefined-behaviour",
+   "name": "Undefined behaviour",
+   "scope": "strict aliasing, out-of-bounds access, uninitialised reads, null dereference, sequence points and evaluation order, how optimisers exploit it"
+  },
+  {
+   "id": "memory-layout",
+   "name": "Object layout and alignment",
+   "scope": "sizeof and alignof, padding and member order, alignas, standard layout and trivially copyable types, empty base optimisation, no_unique_address"
+  },
+  {
+   "id": "allocation",
+   "name": "Allocation and allocators",
+   "scope": "new and delete forms, placement new, custom and polymorphic allocators, arenas and pools, small-buffer optimisation, aligned allocation"
+  },
+  {
+   "id": "low-level-memory",
+   "name": "Raw memory and type punning",
+   "scope": "memcpy for punning, std::launder, std::start_lifetime_as, uninitialised storage, pointer provenance, std::byte"
+  },
+  {
+   "id": "threads",
+   "name": "Threads and tasks",
+   "scope": "std::thread and jthread, stop tokens, async and futures, thread-local storage, exceptions across threads, thread pools"
+  },
+  {
+   "id": "locks",
+   "name": "Mutexes and condition variables",
+   "scope": "lock_guard, unique_lock and scoped_lock, deadlock avoidance, condition variable predicates and spurious wake-ups, shared_mutex, call_once"
+  },
+  {
+   "id": "atomics",
+   "name": "Atomics and the memory model",
+   "scope": "std::atomic operations and memory orders, compare-exchange loops, data races as undefined behaviour, false sharing, atomic wait and notify, lock-free claims"
+  },
+  {
+   "id": "coroutines",
+   "name": "Coroutines",
+   "scope": "promise types, awaitables, generators, lifetime of coroutine frames and captured references, symmetric transfer, cancellation"
+  },
+  {
+   "id": "parallel-simd",
+   "name": "Parallel algorithms and SIMD",
+   "scope": "execution policies, loops that autovectorise, intrinsics, restrict-like aliasing hints, std::simd, alignment and remainders"
+  },
+  {
+   "id": "hot-loops",
+   "name": "Hot-loop performance",
+   "scope": "cache-friendly layout, branch prediction and likely attributes, inlining, avoiding virtual calls, struct of arrays, loop-invariant hoisting, prefetch"
+  },
+  {
+   "id": "avoiding-copies",
+   "name": "Avoiding copies and allocations",
+   "scope": "pass by value against const reference, sink parameters, reserve, string_view and span parameters, move iterators, in-place construction"
+  },
+  {
+   "id": "benchmarking-profiling",
+   "name": "Benchmarking and profiling",
+   "scope": "preventing the optimiser from deleting work, microbenchmark harnesses, perf and flame graphs, sanitizer overhead, link-time and profile-guided optimisation"
+  },
+  {
+   "id": "classes-interfaces",
+   "name": "Class and interface design",
+   "scope": "invariants in constructors, explicit, nodiscard, pimpl, strong types, narrow against wide contracts, free functions against members"
+  },
+  {
+   "id": "namespaces-linkage",
+   "name": "Namespaces, linkage and the one-definition rule",
+   "scope": "inline functions and variables, anonymous namespaces, static, one-definition-rule violations, header hygiene, ABI stability"
+  },
+  {
+   "id": "modules-headers",
+   "name": "Headers, modules and build times",
+   "scope": "include guards, forward declarations, include-what-you-use, precompiled headers, C++20 modules, reducing rebuilds"
+  },
+  {
+   "id": "preprocessor-macros",
+   "name": "Preprocessor and macros",
+   "scope": "macro hygiene, do-while(0), stringising and token pasting, feature-test macros, replacing macros with constexpr and templates, source_location"
+  },
+  {
+   "id": "enums-constants",
+   "name": "Enumerations and constants",
+   "scope": "enum class, underlying types, flag enums with operators, constexpr constants, switch exhaustiveness, to_underlying"
+  },
+  {
+   "id": "casts-conversions",
+   "name": "Casts and conversions",
+   "scope": "static_cast, dynamic_cast, const_cast and reinterpret_cast, bit_cast, narrowing checks, implicit conversion traps, user-defined conversions"
+  },
+  {
+   "id": "io-files",
+   "name": "Input, output and files",
+   "scope": "iostream performance and state, std::filesystem, binary input and output, flushing and fsync, error checking, memory-mapped files"
+  },
+  {
+   "id": "time-random",
+   "name": "Time and randomness",
+   "scope": "std::chrono durations and clocks, steady against system clock, the <random> engines and distributions, seeding, reproducibility"
+  },
+  {
+   "id": "c-interoperability",
+   "name": "C interoperability and legacy code",
+   "scope": "extern \"C\", C strings and arrays, ownership across C interfaces, callbacks with user data, exceptions across C frames, wrapping C handles"
+  },
+  {
+   "id": "testing",
+   "name": "Testing",
+   "scope": "unit-test structure, fixtures and mocks, property tests and fuzzing, sanitizers in tests, death tests, testing templates and compile-time failures"
+  },
+  {
+   "id": "sanitizers-analysis",
+   "name": "Sanitizers and static analysis",
+   "scope": "address, undefined-behaviour, thread and memory sanitizers, warning flags, clang-tidy checks, valgrind, hardened standard-library modes"
+  },
+  {
+   "id": "debugging-assertions",
+   "name": "Debugging and assertions",
+   "scope": "assert and contract-style checks, debug iterators, core dumps and debuggers, logging, stack traces, reproducing heisenbugs"
+  },
+  {
+   "id": "portability",
+   "name": "Portability and toolchains",
+   "scope": "implementation-defined sizes, compiler extensions, feature detection, endianness, platform conditionals, standard-version migration"
+  }
+ ],
+ "python_gems": [
+  {
+   "id": "names-binding",
+   "name": "Names, binding and scope",
+   "scope": "assignment binds names, LEGB lookup, global and nonlocal, late binding in closures, the walrus operator, shadowing built-ins"
+  },
+  {
+   "id": "mutability-aliasing",
+   "name": "Mutability, aliasing and copying",
+   "scope": "shared references, mutable default arguments, shallow against deep copy, list multiplication of mutables, in-place against rebinding operators"
+  },
+  {
+   "id": "functions-arguments",
+   "name": "Functions and arguments",
+   "scope": "positional-only and keyword-only parameters, *args and **kwargs, argument unpacking, default evaluation time, functools.partial, sentinels for missing values"
+  },
+  {
+   "id": "iteration",
+   "name": "Iteration protocols",
+   "scope": "iterables against iterators, enumerate and zip, iter with a sentinel, exhausted iterators, reversed and sorted, unpacking with a star"
+  },
+  {
+   "id": "comprehensions-generators",
+   "name": "Comprehensions and generators",
+   "scope": "list, dict and set comprehensions, generator expressions, yield and yield from, laziness and memory, generator clean-up, send and close"
+  },
+  {
+   "id": "itertools-functools",
+   "name": "itertools and functools",
+   "scope": "chain, groupby, islice, product, accumulate, pairwise and batched; lru_cache and cache, reduce, singledispatch, cached_property"
+  },
+  {
+   "id": "sequences-slicing",
+   "name": "Lists, tuples and slicing",
+   "scope": "slice semantics and assignment, negative indices, list against tuple, bisect, sorting with keys and stability, deque for queues"
+  },
+  {
+   "id": "dictionaries-sets",
+   "name": "Dictionaries and sets",
+   "scope": "get, setdefault and defaultdict, Counter, ordering guarantees, dict views and set algebra, merging, hashability of keys, ChainMap"
+  },
+  {
+   "id": "strings-bytes",
+   "name": "Strings and bytes",
+   "scope": "str against bytes, encodings and errors, f-strings and format specifications, join against repeated concatenation, normalisation, casefold"
+  },
+  {
+   "id": "numbers",
+   "name": "Numbers and arithmetic",
+   "scope": "arbitrary-precision integers, floor division and modulo signs, float pitfalls, Decimal and Fraction, round half to even, math.fsum and isclose"
+  },
+  {
+   "id": "classes-objects",
+   "name": "Classes and objects",
+   "scope": "instance against class attributes, __init__ against __new__, properties, __slots__, classmethod and staticmethod, __repr__ and __eq__ with __hash__"
+  },
+  {
+   "id": "data-classes",
+   "name": "Data classes and records",
+   "scope": "dataclasses with field factories, frozen and slots, NamedTuple, enum and Flag, __post_init__, ordering and comparison, attrs-style validation"
+  },
+  {
+   "id": "special-methods",
+   "name": "Special methods and protocols",
+   "scope": "container and numeric dunder methods, __getattr__ against __getattribute__, __call__, rich comparison with total_ordering, __bool__ and __len__, operator fallbacks"
+  },
+  {
+   "id": "inheritance-composition",
+   "name": "Inheritance, mixins and composition",
+   "scope": "method resolution order, cooperative super, abstract base classes, mixins, composition over inheritance, __init_subclass__"
+  },
+  {
+   "id": "descriptors-metaclasses",
+   "name": "Descriptors and metaclasses",
+   "scope": "the descriptor protocol, how properties and methods bind, __set_name__, class decorators against metaclasses, dynamic class creation"
+  },
+  {
+   "id": "decorators",
+   "name": "Decorators",
+   "scope": "functools.wraps, decorators with arguments, class-based decorators, stacking order, decorating methods, preserving signatures"
+  },
+  {
+   "id": "context-managers",
+   "name": "Context managers and clean-up",
+   "scope": "with statements, contextlib.contextmanager, ExitStack, suppress and closing, try-finally, clean-up order, reentrancy"
+  },
+  {
+   "id": "exceptions",
+   "name": "Exceptions and error handling",
+   "scope": "catching narrowly, exception chaining with from, else and finally, custom hierarchies, exception groups, never swallowing silently, EAFP against LBYL"
+  },
+  {
+   "id": "typing",
+   "name": "Type hints and static checking",
+   "scope": "Optional and unions, generics and TypeVar, Protocol, TypedDict, Literal and Final, overload, narrowing, gradual typing with a checker"
+  },
+  {
+   "id": "pattern-matching",
+   "name": "Structural pattern matching",
+   "scope": "match statements, class and mapping patterns, guards, capture against value patterns, exhaustiveness with a checker, sequence patterns"
+  },
+  {
+   "id": "modules-imports",
+   "name": "Modules, packages and imports",
+   "scope": "absolute against relative imports, circular imports, __all__ and __init__, import side effects, the main guard, lazy imports, namespace packages"
+  },
+  {
+   "id": "packaging-environments",
+   "name": "Packaging and environments",
+   "scope": "pyproject.toml, virtual environments, dependency pinning and lock files, editable installs, entry points, wheels and reproducible installs"
+  },
+  {
+   "id": "files-paths",
+   "name": "Files and paths",
+   "scope": "pathlib, opening with explicit encoding, text against binary mode, atomic replacement, temporary files, walking directories, newline handling"
+  },
+  {
+   "id": "serialisation",
+   "name": "Serialisation and data formats",
+   "scope": "json with custom types, pickle hazards with untrusted data, csv dialects, struct for binary layouts, schema validation, round-trip of floats and dates"
+  },
+  {
+   "id": "dates-times",
+   "name": "Dates and times",
+   "scope": "aware against naive datetimes, zoneinfo, UTC storage, monotonic clocks for intervals, timedelta arithmetic, parsing and ISO formats, daylight-saving traps"
+  },
+  {
+   "id": "regular-expressions",
+   "name": "Regular expressions and parsing text",
+   "scope": "raw strings, compile and reuse, greedy against lazy, named groups, verbose patterns, catastrophic backtracking, when to parse properly instead"
+  },
+  {
+   "id": "concurrency-threads",
+   "name": "Threads and the GIL",
+   "scope": "what the global interpreter lock does and does not protect, thread pools, locks and queues, race conditions on compound operations, daemon threads, thread-local data"
+  },
+  {
+   "id": "multiprocessing",
+   "name": "Processes and parallel work",
+   "scope": "process pools, imap_unordered and chunk size, fork against spawn, pickling limits, shared memory, start-up cost, clean shutdown"
+  },
+  {
+   "id": "asyncio",
+   "name": "Asynchronous programming",
+   "scope": "coroutines and the event loop, tasks and task groups, gather and cancellation, blocking calls inside async code, timeouts, asynchronous iteration and locks"
+  },
+  {
+   "id": "subprocesses-system",
+   "name": "Subprocesses and the operating system",
+   "scope": "subprocess.run with argument lists, shell injection, timeouts and pipes without deadlock, environment variables, signals, exit codes"
+  },
+  {
+   "id": "performance",
+   "name": "Performance of pure Python",
+   "scope": "local name lookup, built-ins over loops, choice of data structure, avoiding repeated work, string building, __slots__, algorithmic cost of common operations"
+  },
+  {
+   "id": "profiling-measuring",
+   "name": "Profiling and measuring",
+   "scope": "timeit, cProfile and statistical profilers, tracemalloc, line profiling, benchmark hygiene, measuring before optimising"
+  },
+  {
+   "id": "memory-management",
+   "name": "Memory and object lifetime",
+   "scope": "reference counting and the cycle collector, weak references, __del__ hazards, interning and identity, sys.getsizeof, memory views and the buffer protocol"
+  },
+  {
+   "id": "numpy-arrays",
+   "name": "NumPy and array computing",
+   "scope": "vectorisation, broadcasting rules, views against copies, dtype and overflow, boolean and fancy indexing, axis arguments, avoiding Python loops"
+  },
+  {
+   "id": "numerical-stability",
+   "name": "Numerical and scientific practice",
+   "scope": "seeding and reproducible random streams, stable summation and log-sum-exp, conditioning, in-place operations, einsum, checking shapes and units"
+  },
+  {
+   "id": "dataframes",
+   "name": "Tabular data",
+   "scope": "pandas indexing with loc and iloc, chained-assignment trap, groupby and merge semantics, missing values and dtypes, vectorised string and date operations, memory use"
+  },
+  {
+   "id": "testing",
+   "name": "Testing",
+   "scope": "pytest fixtures and parametrisation, monkeypatch and mocks, temporary paths, property tests, testing exceptions and warnings, isolating global state"
+  },
+  {
+   "id": "debugging-logging",
+   "name": "Debugging and logging",
+   "scope": "logging configuration and lazy formatting, breakpoint and pdb, tracebacks, warnings, assertions and -O, faulthandler"
+  },
+  {
+   "id": "command-line",
+   "name": "Command-line programs",
+   "scope": "argparse subcommands and types, exit status, standard streams and buffering, broken pipes, configuration precedence, progress output"
+  },
+  {
+   "id": "security",
+   "name": "Security pitfalls",
+   "scope": "eval and exec, pickle and yaml loading, shell and SQL injection, path traversal, secrets and constant-time comparison, temporary-file races"
+  },
+  {
+   "id": "networking-http",
+   "name": "Networking and HTTP",
+   "scope": "timeouts on every call, retries with back-off, sessions and connection reuse, streaming large bodies, sockets, certificate verification"
+  },
+  {
+   "id": "databases",
+   "name": "Databases",
+   "scope": "parameterised queries, transactions and context managers, sqlite3 pitfalls, connection pooling, cursor iteration, object-relational mapper N+1 queries"
+  },
+  {
+   "id": "caching-memoisation",
+   "name": "Caching and memoisation",
+   "scope": "lru_cache keys and hashability, cache invalidation, cached_property, memoising methods without leaks, on-disk caches, time-to-live"
+  },
+  {
+   "id": "functional-style",
+   "name": "Functional style",
+   "scope": "pure functions, map and filter against comprehensions, operator module, immutability with tuples and frozenset, closures as state, pipelines"
+  },
+  {
+   "id": "introspection-dynamic",
+   "name": "Introspection and dynamic features",
+   "scope": "getattr and setattr, inspect and signatures, __dict__ and vars, dynamic import, monkey patching hazards, callable and isinstance checks"
+  },
+  {
+   "id": "c-extensions-interop",
+   "name": "Native code and interoperability",
+   "scope": "ctypes and cffi, releasing the GIL in extensions, Cython and numba, buffer protocol, calling Rust or C++ through bindings, wheels with native code"
+  },
+  {
+   "id": "style-idioms",
+   "name": "Idiomatic style",
+   "scope": "truthiness tests, chained comparison, is against ==, unpacking and swapping, else on loops, naming conventions, explicit over implicit"
+  },
+  {
+   "id": "resource-limits",
+   "name": "Large data and streaming",
+   "scope": "processing files lazily, chunked reading, generators as pipelines, memory-mapped files, heapq.merge and nlargest, external sorting"
+  },
+  {
+   "id": "api-design",
+   "name": "Library and interface design",
+   "scope": "keyword-only options, return types that stay consistent, deprecation paths, exceptions as part of the interface, immutability of returned data, public against private names"
+  },
+  {
+   "id": "versions-compatibility",
+   "name": "Language versions and compatibility",
+   "scope": "feature differences between Python 3 versions, deprecations, __future__ imports, version checks, typing backports, behaviour that changed silently"
+  }
+ ],
+ "anti_patterns": [
+  {
+   "id": "float-comparison",
+   "name": "Floating-point comparison",
+   "scope": "testing floats for equality, a fixed epsilon used at every magnitude, absolute against relative tolerance, tolerances that break transitivity, comparing after different rounding paths"
+  },
+  {
+   "id": "nan-infinity",
+   "name": "NaN and infinity",
+   "scope": "NaN as a hash-table or set key, NaN in sort keys and in min and max, comparisons that are all false, NaN passing range checks, infinities from overflow, signed zero"
+  },
+  {
+   "id": "numeric-error",
+   "name": "Cancellation and accumulated error",
+   "scope": "catastrophic cancellation, accumulating time or position by repeated addition, naive summation of many terms, loops with a float counter, mixing magnitudes, premature rounding"
+  },
+  {
+   "id": "integer-overflow",
+   "name": "Integer overflow and conversion",
+   "scope": "midpoint as (low + high) / 2, size computations that wrap, truncating casts, signed and unsigned mixed in comparison, negative modulo, multiplication before widening, the absolute value or negation of the most negative integer, which stays negative or is undefined"
+  },
+  {
+   "id": "boundaries",
+   "name": "Off-by-one and boundary cases",
+   "scope": "fencepost errors, inclusive against exclusive ends, empty and single-element input, the last partial block, maximum values, zero-length and maximum-length cases"
+  },
+  {
+   "id": "hashing-equality",
+   "name": "Hashing and equality",
+   "scope": "hash and equality that disagree, mutating a key inside a table, relying on iteration order, hashing floating-point or unnormalised values, attacker-chosen keys, identity against value equality"
+  },
+  {
+   "id": "comparators-ordering",
+   "name": "Comparators and ordering",
+   "scope": "comparators that are not a strict weak ordering, compare by subtraction, inconsistent tie handling, sorting with a comparator that changes, unstable sort where order matters"
+  },
+  {
+   "id": "time-dates",
+   "name": "Time and dates",
+   "scope": "wall-clock time for measuring intervals, local time stored without zone, daylight-saving gaps and repeats, a day assumed to have 86400 seconds, two-digit or truncated timestamps, clock going backwards"
+  },
+  {
+   "id": "randomness",
+   "name": "Randomness",
+   "scope": "modulo bias, seeding from the time or reseeding repeatedly, home-made generators, one generator shared between threads, non-reproducible experiments, non-cryptographic generators for secrets, biased shuffles"
+  },
+  {
+   "id": "races",
+   "name": "Race conditions",
+   "scope": "check-then-act, read-modify-write without atomicity, double-checked locking done wrong, publishing a partly built object, time-of-check to time-of-use, lazy initialisation races"
+  },
+  {
+   "id": "locking",
+   "name": "Locking and deadlock",
+   "scope": "inconsistent lock order, holding a lock across a callback or blocking call, forgetting to release on an error path, waiting without a predicate loop, lock granularity that hides invariants, recursive locking as a patch"
+  },
+  {
+   "id": "async-misuse",
+   "name": "Asynchronous code",
+   "scope": "blocking the event loop, a coroutine never awaited, unbounded task creation, cancellation that leaves state half changed, shared state between tasks assumed safe, timeouts missing"
+  },
+  {
+   "id": "error-handling",
+   "name": "Error handling",
+   "scope": "swallowed exceptions, catching everything, ignored return codes, error paths never tested, clean-up skipped on failure, errors turned into default values, retrying what cannot succeed"
+  },
+  {
+   "id": "resource-leaks",
+   "name": "Resource leaks",
+   "scope": "handles not closed on the error path, connections never returned to the pool, listeners and timers never removed, unbounded queues and maps, temporary files left behind, threads never joined"
+  },
+  {
+   "id": "caching",
+   "name": "Caching",
+   "scope": "a cache key that misses an input, stale entries never invalidated, unbounded growth, caching failures, stampede on expiry, caching mutable objects that callers then change"
+  },
+  {
+   "id": "injection-validation",
+   "name": "Input validation and injection",
+   "scope": "building SQL or shell commands from strings, path traversal, trusting a length or count from the input, unvalidated redirects and formats, deserialising untrusted data, validating after use"
+  },
+  {
+   "id": "cryptography-misuse",
+   "name": "Cryptography misuse",
+   "scope": "home-made ciphers and protocols, nonce or key reuse, electronic-codebook mode, comparing secrets in variable time, fast hashes for passwords, encryption without authentication, hard-coded keys"
+  },
+  {
+   "id": "durability",
+   "name": "Files and durability",
+   "scope": "rewriting a file in place, rename without fsync, check-then-open races, predictable temporary names, partial writes assumed complete, ignoring a failed close or flush"
+  },
+  {
+   "id": "text-encoding",
+   "name": "Text and encodings",
+   "scope": "bytes and characters confused, relying on the platform's default encoding, slicing in the middle of a code point, unnormalised comparison, locale-dependent case mapping and number formats"
+  },
+  {
+   "id": "parsing-serialisation",
+   "name": "Parsing and serialisation",
+   "scope": "regular expressions for nested formats, hand-rolled parsers of standard formats, floats that do not survive a round trip, formats without a version, silent acceptance of unknown or missing fields"
+  },
+  {
+   "id": "complexity-traps",
+   "name": "Accidental complexity",
+   "scope": "quadratic loops hidden in library calls, repeated string concatenation, a query per item, recomputing inside a loop, linear search in a hot path, copying large structures by accident"
+  },
+  {
+   "id": "distributed-systems",
+   "name": "Distributed systems",
+   "scope": "retries without idempotency, calls without timeouts, trusting clocks across machines, assuming exactly-once delivery, unbounded retry storms, treating a timeout as a failure of the operation"
+  },
+  {
+   "id": "interface-design",
+   "name": "Interface design",
+   "scope": "boolean and positional-argument traps, values encoded in strings, returning internal mutable state, functions that do two things by a flag, inconsistent units, error signalled by a special value"
+  },
+  {
+   "id": "testing",
+   "name": "Testing",
+   "scope": "tests that cannot fail, asserting on the mock, sleeping instead of synchronising, shared state between tests, expected values copied from the output, tuning on the test set, testing only the happy path"
+  },
+  {
+   "id": "measurement",
+   "name": "Benchmarking and measurement",
+   "scope": "work removed by the optimiser, no warm-up, a single run, averaging ratios or percentages, measuring the harness, comparing across different inputs, reporting the best run"
+  },
+  {
+   "id": "statistics-learning",
+   "name": "Statistics and machine learning",
+   "scope": "leakage between training and test data, many comparisons without correction, means of skewed data, survivorship, fitting on the evaluation metric's noise, unseeded and unrepeatable experiments"
+  },
+  {
+   "id": "signal-processing",
+   "name": "Signal processing",
+   "scope": "resampling without a low-pass filter, decibels and linear values mixed, a static filter for a time-varying system, windowing forgotten or applied twice, phase ignored when mixing, block-boundary discontinuities"
+  },
+  {
+   "id": "state-initialisation",
+   "name": "State and initialisation",
+   "scope": "use before initialisation, half-constructed objects, hidden global state, order-dependent set-up, flags that contradict each other, state restored incompletely after an error"
+  },
+  {
+   "id": "logging-observability",
+   "name": "Logging and observability",
+   "scope": "secrets in logs, failures that leave no trace, long runs without progress, messages without the values needed to act, metrics that count the wrong thing, logging inside hot loops"
+  },
+  {
+   "id": "constants-units",
+   "name": "Constants, units and configuration",
+   "scope": "magic numbers, the same constant defined twice, mixed units in one computation, prefixed units in formulas, configuration read at the wrong time, defaults that differ between code paths"
+  },
+  {
+   "id": "python-mutable-defaults",
+   "name": "Python: mutable defaults and aliasing",
+   "scope": "mutable default arguments, class attributes shared by instances, [[]] * n, shallow copies of nested data, default dataclass fields that are mutable, mutating an argument the caller still uses",
+   "language": "python"
+  },
+  {
+   "id": "python-closures-scoping",
+   "name": "Python: closures and scoping",
+   "scope": "late binding of loop variables in lambdas, assignment that makes a name local, shadowing built-ins and modules, comprehension scope surprises, global state changed at import",
+   "language": "python"
+  },
+  {
+   "id": "python-iteration",
+   "name": "Python: iteration traps",
+   "scope": "changing a list or dict while iterating it, a generator consumed twice, zip silently truncating, range(len(x)) index errors, relying on dict order across versions, iterating a string by accident",
+   "language": "python"
+  },
+  {
+   "id": "python-truthiness-comparison",
+   "name": "Python: truthiness, identity and exceptions",
+   "scope": "`if x` where 0 or empty is valid, `is` for value comparison, bare except and except Exception, catching and re-raising without the cause, chained comparisons misread, assert for validation",
+   "language": "python"
+  },
+  {
+   "id": "python-imports-environment",
+   "name": "Python: imports and environment",
+   "scope": "circular imports, work done at import time, a script shadowing a library module, relative-path assumptions about the working directory, unpinned dependencies, sys.path edits",
+   "language": "python"
+  },
+  {
+   "id": "python-numeric-arrays",
+   "name": "Python: NumPy and pandas traps",
+   "scope": "silent integer overflow in fixed-width dtypes, views modified through an alias, chained assignment, broadcasting that hides a shape error, object dtype, comparing arrays with ==, loops over rows",
+   "language": "python"
+  },
+  {
+   "id": "python-concurrency",
+   "name": "Python: concurrency traps",
+   "scope": "assuming the GIL makes compound operations atomic, threads for CPU-bound work, fork with running threads, unpicklable work for process pools, blocking calls inside asyncio, shared mutable defaults across workers",
+   "language": "python"
+  },
+  {
+   "id": "cpp-arithmetic-ub",
+   "name": "C++: undefined behaviour in arithmetic",
+   "scope": "signed overflow, shifts by the width or of negative values, division by zero and INT_MIN / -1, out-of-range float to integer conversion, overflow checks written after the overflow",
+   "language": "cpp"
+  },
+  {
+   "id": "cpp-lifetime",
+   "name": "C++: dangling and lifetime errors",
+   "scope": "returning a reference or view to a local, string_view or span outliving its owner, references into a vector that reallocates, capturing locals by reference in stored lambdas, use after move, temporaries in range-for",
+   "language": "cpp"
+  },
+  {
+   "id": "cpp-aliasing-punning",
+   "name": "C++: aliasing and type punning",
+   "scope": "reading through a pointer of another type, union punning, reinterpret_cast of object representations, unaligned access, reading uninitialised memory, memcpy and memset on non-trivial types",
+   "language": "cpp"
+  },
+  {
+   "id": "cpp-initialisation",
+   "name": "C++: initialisation traps",
+   "scope": "static initialisation order across translation units, member initialiser list out of declaration order, uninitialised built-in members, most vexing parse, braces picking the initializer_list constructor, narrowing",
+   "language": "cpp"
+  },
+  {
+   "id": "cpp-ownership",
+   "name": "C++: ownership and memory",
+   "scope": "raw new and delete, delete against delete[], double free, missing virtual destructor, object slicing, shared_ptr cycles, two shared_ptr from one raw pointer, exceptions leaking between new and ownership",
+   "language": "cpp"
+  },
+  {
+   "id": "cpp-containers-iterators",
+   "name": "C++: containers and iterators",
+   "scope": "iterator invalidation on insert and erase, erasing inside a range-for, operator[] inserting into a map, comparing iterators of different containers, size() - 1 on an empty container, vector<bool> references",
+   "language": "cpp"
+  },
+  {
+   "id": "cpp-concurrency",
+   "name": "C++: concurrency and the memory model",
+   "scope": "data races as undefined behaviour, volatile used for synchronisation, non-atomic flags, destroying a mutex or object still in use, detached threads touching locals, condition wait without a predicate",
+   "language": "cpp"
+  },
+  {
+   "id": "rust-unsafe",
+   "name": "Rust: unsound unsafe code",
+   "scope": "creating aliased &mut, references to uninitialised or invalid values, transmute between layouts not guaranteed, safe functions that can cause undefined behaviour, unchecked indexing without proof, missing Send or Sync reasoning",
+   "language": "rust"
+  },
+  {
+   "id": "rust-panics",
+   "name": "Rust: panics and unwraps",
+   "scope": "unwrap and expect on fallible input, indexing that can panic, arithmetic that panics in debug and wraps in release, panics inside Drop or across FFI, slicing strings at byte offsets, RefCell double borrows",
+   "language": "rust"
+  },
+  {
+   "id": "rust-cloning-allocation",
+   "name": "Rust: cloning and allocation habits",
+   "scope": "clone to silence the borrow checker, collect only to iterate again, String where &str serves, format! in hot paths, Vec<Vec<T>> for grids, Box and Rc where a value would do",
+   "language": "rust"
+  },
+  {
+   "id": "rust-async-locking",
+   "name": "Rust: async and locking traps",
+   "scope": "holding a std Mutex guard across an await, blocking calls in async tasks, futures dropped mid-operation, select branches that are not cancellation safe, guard temporaries living to the end of a statement, unbounded channels",
+   "language": "rust"
+  },
+  {
+   "id": "rust-casts-arithmetic",
+   "name": "Rust: casts and arithmetic",
+   "scope": "`as` casts that truncate or saturate silently, usize assumed 64 bits, subtraction on unsigned values, float to integer `as`, overflow differing between debug and release, comparing floats with partial_cmp().unwrap()",
+   "language": "rust"
+  },
+  {
+   "id": "rust-type-design",
+   "name": "Rust: type and interface design",
+   "scope": "Rc<RefCell<T>> everywhere, Deref used for inheritance, values encoded in String, bool parameters, pub fields that break invariants, errors as String, overuse of lifetimes in public types",
+   "language": "rust"
+  },
+  {
+   "id": "typescript-coercion-equality",
+   "name": "JavaScript and TypeScript: coercion and equality",
+   "scope": "== with mixed types, truthiness tests that reject 0 or empty string, || where ?? is meant, parseInt without a radix or on floats, sort() without a comparator, NaN comparisons, typeof null",
+   "language": "typescript"
+  },
+  {
+   "id": "typescript-async",
+   "name": "JavaScript and TypeScript: promises and async",
+   "scope": "a promise never awaited or returned, await in a loop that should run concurrently, forEach with an async callback, unhandled rejections, races between awaits on shared state, missing timeouts",
+   "language": "typescript"
+  },
+  {
+   "id": "typescript-this-closures",
+   "name": "JavaScript and TypeScript: this, closures and scope",
+   "scope": "methods passed as callbacks losing this, var captured in loops, stale closures in handlers, accidental globals, mutation of shared default objects",
+   "language": "typescript"
+  },
+  {
+   "id": "typescript-type-escapes",
+   "name": "TypeScript: escaping the type system",
+   "scope": "any spreading through code, casts with as in place of validation, non-null assertions, trusting JSON.parse output, @ts-ignore, types that lie about run-time data",
+   "language": "typescript"
+  },
+  {
+   "id": "typescript-mutation-copies",
+   "name": "JavaScript and TypeScript: mutation and copying",
+   "scope": "shallow copies treated as deep, in-place sort and reverse on shared arrays, mutating state or props, Object.freeze taken as deep, structured data through JSON round trips losing types",
+   "language": "typescript"
+  },
+  {
+   "id": "typescript-resources-security",
+   "name": "JavaScript and TypeScript: leaks and injection",
+   "scope": "listeners and timers never removed, innerHTML with user data, building queries and shell commands from strings, prototype pollution through merging, regular expressions that backtrack catastrophically",
+   "language": "typescript"
+  },
+  {
+   "id": "go-errors-nil",
+   "name": "Go: errors and nil",
+   "scope": "ignored errors, err shadowed by :=, a typed nil pointer returned as a non-nil error, comparing wrapped errors with ==, logging and returning the same error, panics for ordinary failures",
+   "language": "go"
+  },
+  {
+   "id": "go-goroutines-channels",
+   "name": "Go: goroutines and channels",
+   "scope": "goroutines that never end, sending on a closed channel, closing from the receiver side, unbuffered sends with no receiver after a timeout, WaitGroup.Add inside the goroutine, time.After in a loop",
+   "language": "go"
+  },
+  {
+   "id": "go-data-races",
+   "name": "Go: data races",
+   "scope": "maps written from several goroutines, loop variables captured by goroutines, copying a struct that holds a mutex, unsynchronised lazy initialisation, reading a field without the lock that guards writes",
+   "language": "go"
+  },
+  {
+   "id": "go-slices-maps",
+   "name": "Go: slices and maps",
+   "scope": "append overwriting a shared backing array, a small slice keeping a large array alive, taking the address of a range variable, relying on map iteration order, writing to a nil map",
+   "language": "go"
+  },
+  {
+   "id": "go-defer-resources",
+   "name": "Go: defer and resources",
+   "scope": "defer inside a loop, response bodies and rows never closed, ignoring the error from Close on a written file, context cancel functions never called, deferred calls with arguments evaluated too early",
+   "language": "go"
+  },
+  {
+   "id": "go-interfaces-design",
+   "name": "Go: interfaces and design",
+   "scope": "interfaces declared before a second implementation exists, returning interfaces, empty interfaces where types would do, context stored in structs, init functions with side effects, package-level mutable state",
+   "language": "go"
+  }
+ ],
+ "performance_rules": [
+  {
+   "id": "latency-hierarchy",
+   "name": "The latency hierarchy",
+   "scope": "cycles or nanoseconds to reach a register, L1, L2, L3, main memory, flash, a spinning disk, another machine in the data centre and across a continent; what each step up costs relative to the one below"
+  },
+  {
+   "id": "cache-behaviour",
+   "name": "Cache behaviour",
+   "scope": "cache-line size, sequential against random access, hardware prefetchers and what defeats them, associativity conflicts, working-set size against cache size, the cost of a cache miss in lost instructions"
+  },
+  {
+   "id": "tlb-paging",
+   "name": "TLB, paging and NUMA",
+   "scope": "TLB reach with small and huge pages, cost of a TLB miss and a page walk, minor and major page faults, first-touch zeroing, cross-node memory access"
+  },
+  {
+   "id": "instruction-costs",
+   "name": "Costs of single operations",
+   "scope": "latency and throughput of add, multiply, divide, shifts, square root, floating-point operations, transcendental functions, population count, conversions; integer against floating-point division"
+  },
+  {
+   "id": "branches",
+   "name": "Branches and speculation",
+   "scope": "cost of a misprediction, what predictors learn and what they cannot, branchless selection and when it loses, sorted against unsorted data, indirect branches and jump tables"
+  },
+  {
+   "id": "pipeline-dependencies",
+   "name": "Pipelines and dependency chains",
+   "scope": "instructions per cycle on a wide core, latency-bound against throughput-bound loops, breaking a loop-carried dependency with several accumulators, store-to-load forwarding, reorder-window limits"
+  },
+  {
+   "id": "simd-approach",
+   "name": "Approaching SIMD optimisation",
+   "scope": "the order of work: measure, fix data layout, make the scalar loop branch-free, let the compiler vectorise, then intrinsics; choosing vector width, handling remainders, expected speed-ups and what limits them, frequency reduction with wide vectors"
+  },
+  {
+   "id": "simd-techniques",
+   "name": "SIMD techniques and their costs",
+   "scope": "byte shuffles as table lookups, compare and movemask, masks and blends, gathers against contiguous loads, horizontal sums, saturating arithmetic, widening multiplies, alignment and page-crossing loads"
+  },
+  {
+   "id": "memory-bandwidth",
+   "name": "Memory bandwidth and copying",
+   "scope": "bytes per second of memcpy and memset per core, bandwidth shared between cores, non-temporal stores, streaming against cache-resident data, when a loop is bandwidth-bound and not compute-bound"
+  },
+  {
+   "id": "allocation-cost",
+   "name": "Cost of allocation",
+   "scope": "time of a small malloc and free, thread caches, large allocations and page faults, zeroing, fragmentation, arenas and bump allocation, allocation in hot loops"
+  },
+  {
+   "id": "data-layout",
+   "name": "Data layout",
+   "scope": "array of structures against structure of arrays, hot and cold field splitting, pointer chasing against contiguous arrays, index width and struct size, padding, bytes touched per element"
+  },
+  {
+   "id": "call-abstraction",
+   "name": "Calls and abstraction",
+   "scope": "cost of a direct, indirect and virtual call, what inlining buys, exceptions and unwinding, closures and type erasure, bounds checks, dynamic dispatch in inner loops"
+  },
+  {
+   "id": "system-calls",
+   "name": "System calls and the kernel",
+   "scope": "cost of a system call, a context switch, a page fault and a signal; batching, vectored and asynchronous input and output, memory mapping against read, process against thread creation"
+  },
+  {
+   "id": "synchronisation",
+   "name": "Synchronisation costs",
+   "scope": "uncontended and contended mutexes, atomic operations, cache-line transfer between cores, false sharing, spinning against sleeping, reader-writer locks under read load"
+  },
+  {
+   "id": "parallel-scaling",
+   "name": "Parallel scaling",
+   "scope": "Amdahl's law in numbers, scaling limits from memory bandwidth and shared caches, simultaneous multithreading gains, task granularity against scheduling overhead, when more threads slow things down"
+  },
+  {
+   "id": "storage-throughput",
+   "name": "Storage: streaming against random access",
+   "scope": "sequential and random throughput of spinning disks, SATA and NVMe flash; operations per second, queue depth, cost of fsync, page cache effects, write amplification, read-ahead"
+  },
+  {
+   "id": "network-latency",
+   "name": "Networks",
+   "scope": "round-trip times within a rack, a data centre, a continent and the world; bandwidth against latency, connection set-up and TLS handshakes, packets and system calls per request, head-of-line blocking, tail latency"
+  },
+  {
+   "id": "throughput-of-primitives",
+   "name": "Throughput of common primitives",
+   "scope": "bytes per second of copying, checksums, cryptographic and non-cryptographic hashes, fast and strong compression, encryption with hardware support, sorting and hashing elements per second"
+  },
+  {
+   "id": "parsing-formatting",
+   "name": "Parsing, text and serialisation speed",
+   "scope": "bytes per second of parsing JSON, numbers and UTF-8 validation, scalar against SIMD parsers, cost of formatting integers and floats, text against binary formats, string comparison and search"
+  },
+  {
+   "id": "algorithm-constants",
+   "name": "Constant factors of algorithms",
+   "scope": "below what size insertion sort and linear search win, hash table against sorted array against tree per lookup, comparison sort against radix sort per element, when big-O misleads, cost per element as the unit"
+  },
+  {
+   "id": "floating-point-speed",
+   "name": "Floating-point speed",
+   "scope": "denormal slow-downs, division and square root against multiply, fused multiply-add, float against double in vectors, what fast-math permits, conversions and rounding-mode changes"
+  },
+  {
+   "id": "compiler-behaviour",
+   "name": "What compilers do and do not do",
+   "scope": "optimisations to rely on, what aliasing and possible overflow prevent, autovectorisation blockers, effect of inlining limits, link-time and profile-guided optimisation gains, debug against release ratios"
+  },
+  {
+   "id": "runtime-overheads",
+   "name": "Language and run-time overheads",
+   "scope": "interpreted against compiled speed ratios, boxing and dynamic typing, garbage-collection pauses and throughput cost, just-in-time warm-up, bounds and overflow checks, reference counting"
+  },
+  {
+   "id": "estimation-method",
+   "name": "Estimating and measuring performance",
+   "scope": "back-of-envelope estimates in cycles per element, counting cache misses and branches, reading hardware counters, finding the bottleneck class first, variance and warm-up, what speed-up to expect before starting"
+  },
+  {
+   "id": "accelerators",
+   "name": "GPUs and accelerators",
+   "scope": "host-to-device transfer cost, minimum batch size worth offloading, memory bandwidth and capacity, kernel launch overhead, throughput ratios against a CPU core, precision and determinism costs"
+  }
+ ],
+ "typescript_gems": [
+  {
+   "id": "equality-coercion",
+   "name": "Equality, coercion and truthiness",
+   "scope": "=== against ==, falsy values that are valid data, the nullish operator ?? against the logical or operator, optional chaining, NaN and Object.is, implicit string and number conversion"
+  },
+  {
+   "id": "variables-scope",
+   "name": "Variables, scope and closures",
+   "scope": "let and const against var, the temporal dead zone, closures capturing loop variables, hoisting, module scope, immutability of bindings against values"
+  },
+  {
+   "id": "functions-this",
+   "name": "Functions and this",
+   "scope": "arrow functions against function, losing this in callbacks, bind, default and rest parameters, options objects, overloads in TypeScript"
+  },
+  {
+   "id": "objects-records",
+   "name": "Objects, spreading and copying",
+   "scope": "spread and Object.assign as shallow copies, structuredClone, destructuring with defaults, property enumeration order, Object.freeze, computed keys, prototype pollution"
+  },
+  {
+   "id": "arrays",
+   "name": "Arrays and iteration",
+   "scope": "map, filter, reduce and flatMap, sort's default string comparison and in-place mutation, toSorted and other copying methods, holes, for-of against for-in, Array.from"
+  },
+  {
+   "id": "maps-sets",
+   "name": "Map, Set and weak collections",
+   "scope": "Map against plain objects as dictionaries, key identity, WeakMap for private data and caches, Set operations, iteration order, grouping"
+  },
+  {
+   "id": "strings-unicode",
+   "name": "Strings and Unicode",
+   "scope": "UTF-16 code units against code points, surrogate pairs, Intl.Segmenter, normalisation, template literals and tagged templates, localeCompare and Intl.Collator"
+  },
+  {
+   "id": "numbers",
+   "name": "Numbers, BigInt and dates",
+   "scope": "all numbers as doubles, safe integer range, BigInt, bitwise operators truncating to 32 bits, parseInt and Number, toFixed rounding, Date pitfalls and time zones"
+  },
+  {
+   "id": "promises",
+   "name": "Promises",
+   "scope": "chaining and returning, unhandled rejections, Promise.all, allSettled, race and any, promisifying callbacks, the explicit-construction anti-pattern"
+  },
+  {
+   "id": "async-await",
+   "name": "Async functions",
+   "scope": "sequential against concurrent awaits, await in loops, forgotten await, try-catch around awaits, async iterators, top-level await, limiting concurrency"
+  },
+  {
+   "id": "event-loop",
+   "name": "The event loop and timing",
+   "scope": "microtasks against macrotasks, blocking the loop, yielding in long tasks, timers and their drift, requestAnimationFrame, worker threads and message passing"
+  },
+  {
+   "id": "cancellation-timeouts",
+   "name": "Cancellation and timeouts",
+   "scope": "AbortController and AbortSignal, timeouts on fetch, cleaning up listeners and timers, cancelling stale requests, signal composition"
+  },
+  {
+   "id": "errors",
+   "name": "Errors and exceptions",
+   "scope": "Error subclasses and cause, catching unknown in TypeScript, result types against throwing, rethrowing, errors across async boundaries, global handlers"
+  },
+  {
+   "id": "modules",
+   "name": "Modules and bundling",
+   "scope": "ES modules against CommonJS, default against named exports, circular imports, dynamic import, tree shaking and side effects, package exports maps"
+  },
+  {
+   "id": "type-basics",
+   "name": "TypeScript: types and inference",
+   "scope": "inference and when to annotate, interface against type alias, unknown against any, literal types and as const, satisfies, structural typing"
+  },
+  {
+   "id": "type-narrowing",
+   "name": "TypeScript: narrowing and unions",
+   "scope": "discriminated unions, type guards and assertion functions, exhaustiveness with never, in and instanceof narrowing, control-flow analysis limits"
+  },
+  {
+   "id": "generics",
+   "name": "TypeScript: generics",
+   "scope": "constraints, default type parameters, inference from arguments, generic helpers that preserve literal types, variance, avoiding needless type parameters"
+  },
+  {
+   "id": "type-level",
+   "name": "TypeScript: mapped and conditional types",
+   "scope": "keyof and indexed access, mapped types with modifiers, conditional types and infer, template literal types, utility types, keeping types readable"
+  },
+  {
+   "id": "type-safety-boundaries",
+   "name": "TypeScript: safety at the boundaries",
+   "scope": "validating external data against a schema, branded types, non-null assertions and casts as debts, strict compiler options, noUncheckedIndexedAccess, declaration files"
+  },
+  {
+   "id": "classes-prototypes",
+   "name": "Classes and prototypes",
+   "scope": "private fields, accessors, static members, inheritance against composition, prototype chain, mixins, instanceof across realms"
+  },
+  {
+   "id": "immutability-state",
+   "name": "Immutability and state updates",
+   "scope": "updating nested state without mutation, readonly types, structural sharing, reducers, avoiding shared mutable module state"
+  },
+  {
+   "id": "iterators-generators",
+   "name": "Iterators and generators",
+   "scope": "the iteration protocol, generators for lazy sequences, async generators, spreading iterables, early return and clean-up, iterator helpers"
+  },
+  {
+   "id": "dom-events",
+   "name": "The DOM and events",
+   "scope": "event delegation, passive and once listeners, removing listeners, reflow and layout thrashing, observers, sanitising inserted content"
+  },
+  {
+   "id": "web-apis",
+   "name": "Fetch, storage and web platform",
+   "scope": "fetch error handling and status checks, streaming bodies, URL and URLSearchParams, storage limits, structured clone, cross-origin rules"
+  },
+  {
+   "id": "security",
+   "name": "Security in the browser and server",
+   "scope": "cross-site scripting and escaping, eval and Function, prototype pollution, regular-expression denial of service, secrets in client code, content security policy, dependency risk"
+  },
+  {
+   "id": "node-runtime",
+   "name": "Node.js and server run-times",
+   "scope": "streams and back-pressure, Buffer and typed arrays, the fs promises interface, process signals and exit codes, environment configuration, child processes"
+  },
+  {
+   "id": "performance",
+   "name": "Performance",
+   "scope": "hidden classes and monomorphic call sites, avoiding accidental quadratic array work, typed arrays, debouncing and throttling, memoisation, lazy loading"
+  },
+  {
+   "id": "memory",
+   "name": "Memory and leaks",
+   "scope": "closures holding large objects, forgotten listeners and timers, detached DOM nodes, unbounded caches, WeakRef and FinalizationRegistry, reading heap snapshots"
+  },
+  {
+   "id": "testing",
+   "name": "Testing",
+   "scope": "unit tests with fake timers, mocking modules and network, testing async code, property tests, snapshot tests and their limits, type tests"
+  },
+  {
+   "id": "tooling",
+   "name": "Tooling and configuration",
+   "scope": "tsconfig strictness, linters and formatters, source maps, lock files and semantic versioning, build targets and polyfills, monorepos"
+  },
+  {
+   "id": "json-serialisation",
+   "name": "JSON and serialisation",
+   "scope": "what JSON.stringify drops and changes, dates and BigInt, revivers, toJSON, parsing untrusted input, stable stringification, large-number precision"
+  },
+  {
+   "id": "regular-expressions",
+   "name": "Regular expressions",
+   "scope": "global-flag state in lastIndex, named groups, unicode and sticky flags, matchAll, catastrophic backtracking, escaping user input"
+  },
+  {
+   "id": "functional-patterns",
+   "name": "Functional patterns",
+   "scope": "pure functions and composition, currying and partial application, pipelines, avoiding reduce where a loop is clearer, immutably updating collections"
+  },
+  {
+   "id": "api-design",
+   "name": "Interface and library design",
+   "scope": "options objects against positional arguments, discriminated results, overloads against unions, stable public types, deprecations, error contracts"
+  },
+  {
+   "id": "concurrency-patterns",
+   "name": "Concurrency patterns",
+   "scope": "locks and queues over promises, race conditions between awaits, idempotent handlers, retries with back-off, batching and deduplicating requests"
+  },
+  {
+   "id": "ui-state",
+   "name": "User-interface state and rendering",
+   "scope": "derived against stored state, effects and their clean-up, stable keys in lists, stale closures in handlers, avoiding needless re-renders, controlled inputs"
+  },
+  {
+   "id": "binary-data",
+   "name": "Binary data",
+   "scope": "ArrayBuffer, DataView and typed arrays, endianness, TextEncoder and TextDecoder, Blob and streams, transferring buffers to workers, base64"
+  },
+  {
+   "id": "internationalisation",
+   "name": "Internationalisation",
+   "scope": "Intl number, date and plural formatting, locale-aware comparison and case mapping, time zones, right-to-left text, not concatenating translated fragments"
+  },
+  {
+   "id": "dates-time",
+   "name": "Time measurement and scheduling",
+   "scope": "performance.now against Date.now, monotonic time, scheduling with timers, time-zone-safe date arithmetic, the Temporal proposal's model"
+  },
+  {
+   "id": "debugging-logging",
+   "name": "Debugging and logging",
+   "scope": "structured logs, console methods beyond log, source-mapped stack traces, debugger and breakpoints, reproducing async bugs, error reporting"
+  },
+  {
+   "id": "decorators-metaprogramming",
+   "name": "Proxies, reflection and metaprogramming",
+   "scope": "Proxy and Reflect, Symbol and well-known symbols, getters and setters, property descriptors, decorators, when dynamic tricks hurt typing"
+  },
+  {
+   "id": "interop",
+   "name": "Interoperability",
+   "scope": "calling WebAssembly, typed wrappers over JavaScript libraries, declaration merging, global augmentation, JSON schema to types, foreign-function bindings in Node"
+  },
+  {
+   "id": "enums-constants",
+   "name": "Enums, constants and literals",
+   "scope": "union of literals against enum, const enum hazards, as const objects, exhaustive lookup tables, numeric enum reverse mapping"
+  },
+  {
+   "id": "null-undefined",
+   "name": "Null and undefined",
+   "scope": "strict null checks, optional properties against undefined values, default values, narrowing away null, exactOptionalPropertyTypes, absent against empty"
+  },
+  {
+   "id": "collections-algorithms",
+   "name": "Everyday algorithms",
+   "scope": "grouping and indexing by key, deduplication, stable multi-key sorting, binary search, chunking and windowing, set difference, frequency counts"
+  },
+  {
+   "id": "streams",
+   "name": "Streams",
+   "scope": "web streams and Node streams, piping with back-pressure, transform streams, async iteration over streams, error propagation and clean-up"
+  },
+  {
+   "id": "configuration-environment",
+   "name": "Configuration and environment",
+   "scope": "typed configuration with validation at start-up, environment variables, feature flags, build-time against run-time values, secrets handling"
+  },
+  {
+   "id": "validation-parsing",
+   "name": "Validation and parsing",
+   "scope": "parse, do not validate; schema libraries that infer types, narrowing unknown input, parsing numbers and dates strictly, error messages for users"
+  },
+  {
+   "id": "dependency-injection",
+   "name": "Structure and dependency management",
+   "scope": "explicit dependencies over module singletons, factories, interfaces at boundaries, avoiding circular dependencies, layering"
+  },
+  {
+   "id": "compat-versions",
+   "name": "Compatibility and language versions",
+   "scope": "features by ECMAScript year, transpiling and polyfilling, feature detection, differences between browsers, Node and other run-times, TypeScript version behaviour"
+  }
+ ],
+ "go_gems": [
+  {
+   "id": "zero-values",
+   "name": "Zero values and initialisation",
+   "scope": "useful zero values, nil maps against empty maps, struct literals, new against make, constructors, sync.Once and lazy initialisation"
+  },
+  {
+   "id": "slices",
+   "name": "Slices",
+   "scope": "length against capacity, append aliasing, full slice expressions, copying, pre-allocating, removing elements, slices of slices holding memory, the slices package"
+  },
+  {
+   "id": "maps",
+   "name": "Maps",
+   "scope": "the comma-ok form, iteration order is random, nil map writes panic, sets as map[T]struct{}, deleting during range, concurrent access, the maps package"
+  },
+  {
+   "id": "strings-bytes",
+   "name": "Strings, bytes and runes",
+   "scope": "strings as byte sequences, ranging over runes, strings.Builder, conversions that copy, utf8 package, bytes against strings functions"
+  },
+  {
+   "id": "numbers",
+   "name": "Numbers and conversions",
+   "scope": "explicit conversions, integer overflow wrapping, int size by platform, untyped constants, strconv against fmt, float formatting and parsing"
+  },
+  {
+   "id": "errors-basics",
+   "name": "Errors: values and wrapping",
+   "scope": "errors as values, wrapping with %w, errors.Is and errors.As, sentinel errors, custom error types, errors.Join"
+  },
+  {
+   "id": "errors-design",
+   "name": "Errors: design and handling",
+   "scope": "handling an error once, adding context, when to panic, recover at boundaries, typed nil errors, error messages style"
+  },
+  {
+   "id": "interfaces",
+   "name": "Interfaces",
+   "scope": "small interfaces, accept interfaces and return structs, implicit satisfaction, interface nil-ness with a typed nil, type assertions and switches, defining interfaces at the consumer"
+  },
+  {
+   "id": "structs-methods",
+   "name": "Structs and methods",
+   "scope": "value against pointer receivers, method sets, embedding and promotion, copying structs with locks, comparable structs, struct tags"
+  },
+  {
+   "id": "generics",
+   "name": "Generics",
+   "scope": "type parameters and constraints, comparable and ordered constraints, when generics beat interfaces, type inference limits, generic data structures, avoiding over-abstraction"
+  },
+  {
+   "id": "functions-closures",
+   "name": "Functions and closures",
+   "scope": "multiple returns, named results and defer, variadic functions, closures over loop variables and the per-iteration change, function types as interfaces, functional options"
+  },
+  {
+   "id": "defer-cleanup",
+   "name": "Defer and clean-up",
+   "scope": "defer order and argument evaluation time, defer in loops, closing with error checks, unlocking, recover, cost of defer"
+  },
+  {
+   "id": "goroutines",
+   "name": "Goroutines",
+   "scope": "starting and stopping, goroutine leaks, always knowing how a goroutine ends, bounded concurrency, panics in goroutines, errgroup"
+  },
+  {
+   "id": "channels",
+   "name": "Channels",
+   "scope": "buffered against unbuffered, closing rules, range over a channel, nil channels in select, ownership by the sender, signalling with struct{}"
+  },
+  {
+   "id": "select-timeouts",
+   "name": "Select, timeouts and tickers",
+   "scope": "select with default, time.After leaks in loops, tickers and stopping them, priority among cases, timeouts through context"
+  },
+  {
+   "id": "context",
+   "name": "Context",
+   "scope": "passing ctx first, cancellation and deadlines, always calling cancel, values for request scope only, checking ctx.Err in loops, context in libraries"
+  },
+  {
+   "id": "sync-primitives",
+   "name": "Mutexes and sync primitives",
+   "scope": "Mutex and RWMutex, lock scope and defer, WaitGroup usage and Add placement, Once, Cond, sync.Map and Pool, not copying locks"
+  },
+  {
+   "id": "atomics-memory-model",
+   "name": "Atomics and the memory model",
+   "scope": "sync/atomic typed values, happens-before rules, data races and the race detector, publication through channels, benign races that are not"
+  },
+  {
+   "id": "concurrency-patterns",
+   "name": "Concurrency patterns",
+   "scope": "worker pools, pipelines with cancellation, fan-out and fan-in, semaphores with channels, rate limiting, singleflight"
+  },
+  {
+   "id": "packages-modules",
+   "name": "Packages and modules",
+   "scope": "package naming and layout, internal packages, go.mod and minimal version selection, replace directives, avoiding init, cyclic imports"
+  },
+  {
+   "id": "api-design",
+   "name": "Interface and library design",
+   "scope": "functional options, exported against unexported, stable signatures, returning concrete types, documentation comments, backwards compatibility"
+  },
+  {
+   "id": "io-readers-writers",
+   "name": "Readers and writers",
+   "scope": "io.Reader and io.Writer composition, bufio, io.Copy, short reads and io.ReadFull, limiting readers, closing and flushing in order"
+  },
+  {
+   "id": "files-os",
+   "name": "Files and the operating system",
+   "scope": "os and filepath, atomic writes with rename, permissions, temporary files, embed for static files, signals and graceful shutdown"
+  },
+  {
+   "id": "encoding-json",
+   "name": "JSON and encoding",
+   "scope": "struct tags and omitempty, unknown fields, decoding numbers, custom marshalers, streaming decoders, time formats, zero against absent values"
+  },
+  {
+   "id": "http-servers",
+   "name": "HTTP servers",
+   "scope": "handlers and middleware, server timeouts, request context, graceful shutdown, limiting body size, writing headers once"
+  },
+  {
+   "id": "http-clients",
+   "name": "HTTP clients",
+   "scope": "reusing a client and transport, closing response bodies, timeouts, connection pools, retries with back-off, checking status codes"
+  },
+  {
+   "id": "databases",
+   "name": "Databases",
+   "scope": "database/sql pools, closing rows, transactions with defer rollback, context on queries, prepared statements, scanning nullable columns"
+  },
+  {
+   "id": "time",
+   "name": "Time",
+   "scope": "monotonic readings in time.Time, comparing with Equal, durations and units, time zones and locations, timers reset correctly, parsing with the reference layout"
+  },
+  {
+   "id": "testing",
+   "name": "Testing",
+   "scope": "table-driven tests, subtests and parallel, t.Helper and t.Cleanup, test fixtures and golden files, httptest, fakes over mocks"
+  },
+  {
+   "id": "fuzzing-benchmarks",
+   "name": "Benchmarks and fuzzing",
+   "scope": "testing.B loops and timers, avoiding dead-code elimination, benchstat, allocation reporting, native fuzzing and corpora"
+  },
+  {
+   "id": "profiling",
+   "name": "Profiling and tracing",
+   "scope": "pprof for CPU, heap and goroutines, execution traces, reading escape analysis output, finding contention, continuous profiling"
+  },
+  {
+   "id": "memory-allocation",
+   "name": "Memory and allocation",
+   "scope": "escape analysis, stack against heap, reducing allocations, sync.Pool, pre-sizing, pointer-heavy data and garbage-collector cost"
+  },
+  {
+   "id": "garbage-collector",
+   "name": "The garbage collector and run-time",
+   "scope": "GOGC and the memory limit, pause behaviour, GOMAXPROCS in containers, finalizers and their hazards, keeping objects alive"
+  },
+  {
+   "id": "performance",
+   "name": "Performance",
+   "scope": "bounds-check elimination, inlining, avoiding interface conversions in hot paths, strings and bytes without copies, struct layout, map against slice lookups"
+  },
+  {
+   "id": "reflection-unsafe",
+   "name": "Reflection and unsafe",
+   "scope": "reflect costs and pitfalls, struct tags at run time, unsafe.Pointer rules, converting strings and bytes without copying, when code generation is better"
+  },
+  {
+   "id": "code-generation",
+   "name": "Code generation and tooling",
+   "scope": "go generate, stringer, build tags, go vet and static analysis, gofmt and linters, embedding version information"
+  },
+  {
+   "id": "cgo-interop",
+   "name": "cgo and interoperability",
+   "scope": "cost of crossing into C, pointer-passing rules, memory ownership, callbacks, build constraints, alternatives to cgo"
+  },
+  {
+   "id": "iterators-ranges",
+   "name": "Iteration and range",
+   "scope": "range semantics over arrays, slices, maps, channels and integers, range-over-function iterators, copying in range, modifying during iteration"
+  },
+  {
+   "id": "enums-constants",
+   "name": "Constants and enumerations",
+   "scope": "iota patterns, typed constants, String methods, exhaustive switches, bit flags, zero value as invalid"
+  },
+  {
+   "id": "logging-observability",
+   "name": "Logging and observability",
+   "scope": "structured logging with slog, levels and attributes, metrics, request identifiers through context, not logging and returning the same error"
+  },
+  {
+   "id": "configuration-flags",
+   "name": "Configuration and command lines",
+   "scope": "the flag package, environment variables, configuration structs with validation, subcommands, exit codes, reading standard input"
+  },
+  {
+   "id": "security",
+   "name": "Security",
+   "scope": "crypto/rand against math/rand, constant-time comparison, validating input sizes, path traversal, SQL injection, TLS configuration, vulnerability scanning"
+  },
+  {
+   "id": "data-structures",
+   "name": "Data structures",
+   "scope": "container/heap, rings and lists and when not to use them, sorted slices with binary search, sets, bitsets, LRU caches"
+  },
+  {
+   "id": "text-templates",
+   "name": "Text processing and templates",
+   "scope": "regexp with RE2 guarantees, scanners and custom split functions, text and HTML templates with escaping, fmt verbs, building parsers"
+  },
+  {
+   "id": "dependency-management",
+   "name": "Dependencies and builds",
+   "scope": "vendoring, reproducible builds, private modules, checksum database, minimal dependencies, cross-compilation, static binaries"
+  },
+  {
+   "id": "type-system",
+   "name": "Types and type identity",
+   "scope": "defined against alias types, underlying types and assignability, method values and expressions, comparing interfaces, type switches on generics"
+  },
+  {
+   "id": "panics-recovery",
+   "name": "Panics and recovery",
+   "scope": "what panics, recover only in deferred functions, converting panics at boundaries, nil dereference of pointers and maps, crashing on unrecoverable state"
+  },
+  {
+   "id": "shutdown-lifecycle",
+   "name": "Lifecycle and graceful shutdown",
+   "scope": "signal.NotifyContext, draining work, ordering of shutdown steps, timeouts on shutdown, readiness against liveness, leaving no goroutine behind"
+  },
+  {
+   "id": "distributed-services",
+   "name": "Services and remote calls",
+   "scope": "deadline propagation, idempotency and retries, back-pressure, circuit breaking, gRPC error codes and streaming, protocol-buffer compatibility"
+  },
+  {
+   "id": "style-idioms",
+   "name": "Idiomatic style",
+   "scope": "early returns and the happy path on the left, short variable names in small scopes, avoiding else after return, package-level naming, comments as documentation"
+  }
+ ],
+ "physics_laws": [
+  {
+   "id": "kinematics",
+   "name": "Kinematics",
+   "scope": "equations of uniform acceleration, projectile motion, relative velocity, circular motion, angular kinematics, curvilinear coordinates"
+  },
+  {
+   "id": "newtonian-dynamics",
+   "name": "Newton's laws and dynamics",
+   "scope": "the three laws, inertial frames, friction laws, drag, constraint forces, fictitious forces, terminal velocity"
+  },
+  {
+   "id": "momentum-collisions",
+   "name": "Momentum and collisions",
+   "scope": "impulse, conservation of momentum, elastic and inelastic collisions, coefficient of restitution, centre of mass, rocket equation"
+  },
+  {
+   "id": "work-energy",
+   "name": "Work, energy and power",
+   "scope": "work-energy theorem, potential energy, conservation of mechanical energy, power, virial theorem, equilibrium and stability"
+  },
+  {
+   "id": "rotational-dynamics",
+   "name": "Rotation of rigid bodies",
+   "scope": "torque, moment of inertia, parallel-axis theorem, angular momentum, Euler's equations, precession and gyroscopes, rolling"
+  },
+  {
+   "id": "gravitation",
+   "name": "Newtonian gravitation",
+   "scope": "inverse-square law, shell theorem, gravitational potential, escape velocity, tides, Roche limit, gravitational binding energy"
+  },
+  {
+   "id": "orbital-mechanics",
+   "name": "Orbits and celestial mechanics",
+   "scope": "Kepler's laws, vis-viva equation, orbital elements, Hohmann transfer, Lagrange points, perturbations, three-body results"
+  },
+  {
+   "id": "oscillations",
+   "name": "Oscillations",
+   "scope": "simple harmonic motion, damping, driven oscillators and resonance, quality factor, coupled oscillators and normal modes, parametric resonance"
+  },
+  {
+   "id": "lagrangian-hamiltonian",
+   "name": "Analytical mechanics",
+   "scope": "principle of least action, Euler-Lagrange equations, Hamilton's equations, Poisson brackets, canonical transformations, Hamilton-Jacobi theory"
+  },
+  {
+   "id": "symmetry-conservation",
+   "name": "Symmetries and conservation laws",
+   "scope": "Noether's theorem, conservation of energy, momentum and angular momentum, charge conservation, parity and time reversal, gauge symmetry"
+  },
+  {
+   "id": "chaos-nonlinear",
+   "name": "Nonlinear dynamics and chaos",
+   "scope": "sensitivity to initial conditions, Lyapunov exponents, bifurcations, attractors, KAM theorem, period doubling, solitons"
+  },
+  {
+   "id": "elasticity",
+   "name": "Elasticity and solids under load",
+   "scope": "Hooke's law, stress and strain tensors, Young's, shear and bulk moduli, Poisson's ratio, beam bending, buckling, fracture criteria"
+  },
+  {
+   "id": "fluid-statics",
+   "name": "Fluid statics",
+   "scope": "Pascal's law, hydrostatic pressure, Archimedes' principle, surface tension, capillarity, Laplace pressure, barometric formula"
+  },
+  {
+   "id": "ideal-flow",
+   "name": "Ideal fluid flow",
+   "scope": "continuity equation, Bernoulli's equation, Euler equations, circulation and Kelvin's theorem, potential flow, lift theorem, Torricelli's law"
+  },
+  {
+   "id": "viscous-flow",
+   "name": "Viscous flow",
+   "scope": "Navier-Stokes equations, Newton's law of viscosity, Poiseuille flow, Stokes drag, boundary layers, Reynolds number, lubrication"
+  },
+  {
+   "id": "turbulence",
+   "name": "Turbulence and instabilities",
+   "scope": "Kolmogorov scaling, energy cascade, law of the wall, Rayleigh-Taylor and Kelvin-Helmholtz instabilities, transition to turbulence, mixing length"
+  },
+  {
+   "id": "compressible-flow",
+   "name": "Compressible flow and shocks",
+   "scope": "speed of sound, Mach number, isentropic relations, shock jump conditions, choked flow, expansion fans, sonic boom"
+  },
+  {
+   "id": "dimensional-analysis",
+   "name": "Dimensional analysis and similarity",
+   "scope": "Buckingham pi theorem, dimensionless numbers, scaling laws, self-similar solutions, allometric and square-cube laws, natural units"
+  },
+  {
+   "id": "waves-general",
+   "name": "Waves in general",
+   "scope": "wave equation, superposition, phase and group velocity, dispersion relations, standing waves, energy transport, impedance and reflection"
+  },
+  {
+   "id": "acoustics",
+   "name": "Acoustics",
+   "scope": "sound pressure and intensity, decibel scales, acoustic impedance, inverse-square spreading, absorption, resonators, radiation from sources"
+  },
+  {
+   "id": "room-musical-acoustics",
+   "name": "Rooms, instruments and hearing-related physics",
+   "scope": "reverberation time formulas, room modes, strings, pipes and membranes, end corrections, Helmholtz resonators, critical distance"
+  },
+  {
+   "id": "doppler-wave-effects",
+   "name": "Doppler effect and wave phenomena",
+   "scope": "Doppler shift, beats, interference, diffraction, Huygens' principle, scattering regimes, shock cones"
+  },
+  {
+   "id": "temperature-heat",
+   "name": "Temperature and heat",
+   "scope": "zeroth law, thermal expansion, heat capacity, latent heat, calorimetry, Dulong-Petit law, equipartition"
+  },
+  {
+   "id": "gas-laws",
+   "name": "Gases",
+   "scope": "ideal gas law and its parts, Dalton's and Graham's laws, van der Waals equation, virial expansion, mean free path, Joule-Thomson effect"
+  },
+  {
+   "id": "first-law",
+   "name": "First law of thermodynamics",
+   "scope": "internal energy, work and heat, enthalpy, adiabatic and isothermal processes, heat capacities relation, free expansion"
+  },
+  {
+   "id": "second-law-entropy",
+   "name": "Second law and entropy",
+   "scope": "Clausius and Kelvin statements, entropy, Carnot's theorem, Clausius inequality, irreversibility, third law, maximum entropy principle"
+  },
+  {
+   "id": "thermodynamic-potentials",
+   "name": "Thermodynamic potentials and relations",
+   "scope": "Helmholtz and Gibbs free energy, Maxwell relations, chemical potential, Gibbs-Duhem relation, Legendre transforms, stability conditions"
+  },
+  {
+   "id": "heat-engines",
+   "name": "Heat engines and refrigeration",
+   "scope": "Carnot, Otto, Diesel, Rankine and Brayton cycles, efficiency limits, coefficient of performance, exergy, finite-time efficiency"
+  },
+  {
+   "id": "phase-transitions",
+   "name": "Phase transitions",
+   "scope": "Clausius-Clapeyron relation, Gibbs phase rule, critical point, latent heat, nucleation, Landau theory, critical exponents and universality"
+  },
+  {
+   "id": "heat-transfer",
+   "name": "Heat transfer",
+   "scope": "Fourier's law, heat equation, Newton's law of cooling, convection correlations, thermal resistance, Biot and Nusselt numbers, thermal diffusivity"
+  },
+  {
+   "id": "thermal-radiation",
+   "name": "Thermal radiation",
+   "scope": "Planck's law, Stefan-Boltzmann law, Wien's displacement law, Kirchhoff's law of radiation, emissivity, Rayleigh-Jeans limit, radiative equilibrium"
+  },
+  {
+   "id": "kinetic-theory",
+   "name": "Kinetic theory",
+   "scope": "Maxwell-Boltzmann distribution, pressure from molecular impacts, transport coefficients, Boltzmann equation, H-theorem, effusion"
+  },
+  {
+   "id": "statistical-ensembles",
+   "name": "Statistical mechanics: ensembles",
+   "scope": "Boltzmann factor, partition function, microcanonical, canonical and grand canonical ensembles, Boltzmann's entropy formula, ergodic hypothesis"
+  },
+  {
+   "id": "quantum-statistics",
+   "name": "Quantum statistics",
+   "scope": "Fermi-Dirac and Bose-Einstein distributions, degeneracy pressure, Bose-Einstein condensation, density of states, Debye model, photon and phonon gases"
+  },
+  {
+   "id": "fluctuations-noise",
+   "name": "Fluctuations, noise and stochastic processes",
+   "scope": "Brownian motion, Einstein relation, fluctuation-dissipation theorem, Johnson-Nyquist noise, shot noise, 1/f noise, Langevin and Fokker-Planck equations"
+  },
+  {
+   "id": "diffusion-transport",
+   "name": "Diffusion and transport",
+   "scope": "Fick's laws, diffusion equation, random walks, Onsager reciprocal relations, thermoelectric effects, osmosis, percolation"
+  },
+  {
+   "id": "electrostatics",
+   "name": "Electrostatics",
+   "scope": "Coulomb's law, Gauss's law, electric potential, Poisson and Laplace equations, method of images, energy of a field, uniqueness theorems"
+  },
+  {
+   "id": "conductors-dielectrics",
+   "name": "Conductors, dielectrics and capacitance",
+   "scope": "capacitance, polarisation, dielectric constant, boundary conditions, Clausius-Mossotti relation, piezoelectricity, breakdown"
+  },
+  {
+   "id": "currents-circuits",
+   "name": "Currents and circuits",
+   "scope": "Ohm's law, Kirchhoff's laws, Joule heating, Thevenin and Norton theorems, RC, RL and RLC responses, maximum power transfer, impedance"
+  },
+  {
+   "id": "magnetostatics",
+   "name": "Magnetostatics",
+   "scope": "Biot-Savart law, Ampere's law, Lorentz force, magnetic dipoles, vector potential, force between currents, Hall effect"
+  },
+  {
+   "id": "magnetic-materials",
+   "name": "Magnetism in matter",
+   "scope": "diamagnetism, paramagnetism and Curie's law, ferromagnetism and Curie-Weiss law, hysteresis, magnetisation, domains, magnetic circuits"
+  },
+  {
+   "id": "induction",
+   "name": "Electromagnetic induction",
+   "scope": "Faraday's law, Lenz's law, motional electromotive force, inductance, eddy currents, transformers, energy in magnetic fields"
+  },
+  {
+   "id": "maxwell-equations",
+   "name": "Maxwell's equations and fields",
+   "scope": "the four equations, displacement current, Poynting's theorem, field momentum, potentials and gauges, boundary conditions, continuity equation"
+  },
+  {
+   "id": "electromagnetic-waves",
+   "name": "Electromagnetic waves",
+   "scope": "wave solutions, polarisation, radiation pressure, skin depth, waveguides and cavities, dispersion in media, plasma frequency"
+  },
+  {
+   "id": "radiation-antennas",
+   "name": "Radiation by charges and antennas",
+   "scope": "Larmor formula, dipole radiation, synchrotron radiation, bremsstrahlung, antenna gain and reciprocity, Friis equation, Cherenkov radiation"
+  },
+  {
+   "id": "transmission-signals",
+   "name": "Transmission lines and signals",
+   "scope": "telegrapher's equations, characteristic impedance, reflection and standing-wave ratio, Shannon-Hartley limit, Nyquist sampling, Kramers-Kronig relations"
+  },
+  {
+   "id": "geometric-optics",
+   "name": "Geometric optics",
+   "scope": "reflection and Snell's law, Fermat's principle, thin-lens and mirror equations, total internal reflection, aberrations, etendue, lensmaker's equation"
+  },
+  {
+   "id": "interference-diffraction",
+   "name": "Interference and diffraction",
+   "scope": "double-slit and thin-film interference, gratings, Fraunhofer and Fresnel diffraction, Rayleigh criterion, Bragg's law, Babinet's principle, coherence"
+  },
+  {
+   "id": "polarisation-crystals",
+   "name": "Polarisation and optics of materials",
+   "scope": "Malus's law, Brewster's angle, Fresnel equations, birefringence, optical activity, Faraday rotation, dichroism"
+  },
+  {
+   "id": "scattering-light",
+   "name": "Scattering and propagation of light",
+   "scope": "Rayleigh and Mie scattering, Beer-Lambert law, refractive index and dispersion, Raman scattering, radiative transfer, optical depth"
+  },
+  {
+   "id": "lasers-photonics",
+   "name": "Lasers and photonics",
+   "scope": "stimulated emission and Einstein coefficients, population inversion, cavity modes, Gaussian beams, nonlinear optics, optical fibres, mode locking"
+  },
+  {
+   "id": "photometry-imaging",
+   "name": "Radiometry, photometry and imaging",
+   "scope": "radiance and irradiance, Lambert's cosine law, inverse-square law for light, diffraction-limited resolution, modulation transfer, sampling and aliasing in imaging"
+  },
+  {
+   "id": "special-relativity-kinematics",
+   "name": "Special relativity: space and time",
+   "scope": "postulates, Lorentz transformation, time dilation, length contraction, relativity of simultaneity, velocity addition, invariant interval"
+  },
+  {
+   "id": "relativistic-dynamics",
+   "name": "Special relativity: energy and momentum",
+   "scope": "mass-energy equivalence, energy-momentum relation, four-vectors, relativistic Doppler effect and aberration, threshold energies, Thomas precession"
+  },
+  {
+   "id": "general-relativity",
+   "name": "General relativity",
+   "scope": "equivalence principle, geodesic motion, Einstein field equations, gravitational redshift and time dilation, light deflection, perihelion precession, frame dragging"
+  },
+  {
+   "id": "black-holes",
+   "name": "Black holes and compact objects",
+   "scope": "Schwarzschild radius, event horizons, no-hair theorem, Hawking radiation, black-hole thermodynamics, Chandrasekhar limit, accretion limits"
+  },
+  {
+   "id": "gravitational-waves",
+   "name": "Gravitational waves and lensing",
+   "scope": "quadrupole formula, strain and chirp mass, orbital decay, gravitational lensing, Shapiro delay, detection principles"
+  },
+  {
+   "id": "cosmology",
+   "name": "Cosmology",
+   "scope": "Hubble-Lemaitre law, Friedmann equations, cosmological redshift, cosmic microwave background, critical density, nucleosynthesis, inflation and horizon problems"
+  },
+  {
+   "id": "old-quantum-theory",
+   "name": "Origins of quantum theory",
+   "scope": "Planck's quantum, photoelectric effect, Compton scattering, Bohr model, de Broglie relation, Rydberg formula, correspondence principle"
+  },
+  {
+   "id": "quantum-postulates",
+   "name": "Quantum mechanics: principles",
+   "scope": "state vectors and superposition, Born rule, operators and observables, uncertainty relations, measurement postulate, Ehrenfest theorem, complementarity"
+  },
+  {
+   "id": "schrodinger-systems",
+   "name": "Quantum mechanics: solved systems",
+   "scope": "Schrodinger equation, particle in a box, harmonic oscillator, tunnelling, hydrogen atom, potential steps and wells, WKB approximation"
+  },
+  {
+   "id": "angular-momentum-spin",
+   "name": "Angular momentum and spin",
+   "scope": "commutation relations, spin one-half, addition of angular momenta, Stern-Gerlach result, Pauli matrices, selection rules, Larmor precession"
+  },
+  {
+   "id": "identical-particles",
+   "name": "Identical particles",
+   "scope": "exchange symmetry, Pauli exclusion principle, spin-statistics theorem, exchange interaction, Slater determinants, bosonic enhancement"
+  },
+  {
+   "id": "approximation-methods",
+   "name": "Quantum approximation methods",
+   "scope": "time-independent and time-dependent perturbation theory, variational principle, Fermi's golden rule, adiabatic theorem, Born approximation, sudden approximation"
+  },
+  {
+   "id": "quantum-information",
+   "name": "Entanglement and quantum information",
+   "scope": "Bell inequalities, no-cloning theorem, entanglement, teleportation, decoherence, quantum error correction thresholds, Holevo bound"
+  },
+  {
+   "id": "atomic-physics",
+   "name": "Atomic structure and spectra",
+   "scope": "shell structure and Hund's rules, fine and hyperfine structure, Zeeman and Stark effects, Lamb shift, selection rules, Moseley's law"
+  },
+  {
+   "id": "molecular-physics",
+   "name": "Molecules and chemical bonding",
+   "scope": "Born-Oppenheimer approximation, molecular orbitals, vibrational and rotational spectra, Franck-Condon principle, van der Waals forces, Lennard-Jones potential"
+  },
+  {
+   "id": "quantum-field-theory",
+   "name": "Quantum fields",
+   "scope": "second quantisation, Feynman diagrams and rules, renormalisation, running couplings, vacuum fluctuations and Casimir effect, CPT theorem, spontaneous symmetry breaking"
+  },
+  {
+   "id": "particle-physics",
+   "name": "Particles and the standard model",
+   "scope": "quarks and leptons, gauge bosons, conservation of baryon and lepton number, CKM mixing, Higgs mechanism, neutrino oscillation, colour confinement"
+  },
+  {
+   "id": "nuclear-structure",
+   "name": "Nuclear structure",
+   "scope": "binding energy and the semi-empirical mass formula, nuclear radius law, shell model and magic numbers, nuclear forces, isospin, liquid-drop model"
+  },
+  {
+   "id": "radioactivity",
+   "name": "Radioactivity and decay",
+   "scope": "exponential decay law, half-life and activity, alpha, beta and gamma decay, Geiger-Nuttall law, decay chains and secular equilibrium, radiometric dating"
+  },
+  {
+   "id": "fission-fusion",
+   "name": "Fission, fusion and reactions",
+   "scope": "Q-values, cross sections, chain reactions and criticality, Lawson criterion, Gamow peak, stellar fusion cycles, neutron moderation"
+  },
+  {
+   "id": "radiation-matter",
+   "name": "Radiation passing through matter",
+   "scope": "Bethe formula, range and Bragg peak, attenuation of photons, pair production, radiation dose units, shielding rules, Cherenkov threshold"
+  },
+  {
+   "id": "crystal-structure",
+   "name": "Crystals and lattices",
+   "scope": "Bravais lattices, reciprocal lattice, Bragg and Laue conditions, Miller indices, defects, structure factor, Bloch's theorem"
+  },
+  {
+   "id": "phonons-lattice",
+   "name": "Lattice vibrations and thermal properties of solids",
+   "scope": "phonon dispersion, Debye and Einstein models, thermal conductivity, anharmonicity, Lindemann criterion, Gruneisen relation"
+  },
+  {
+   "id": "electrons-in-solids",
+   "name": "Electrons in solids",
+   "scope": "free-electron model, band theory, Fermi surface, effective mass, Wiedemann-Franz law, Drude model, density of states"
+  },
+  {
+   "id": "semiconductors",
+   "name": "Semiconductors and devices",
+   "scope": "carriers and doping, mass-action law, p-n junction and the diode equation, transistor action, photovoltaic effect, mobility and recombination"
+  },
+  {
+   "id": "superconductivity",
+   "name": "Superconductivity and superfluidity",
+   "scope": "zero resistance and Meissner effect, London equations, BCS theory, flux quantisation, Josephson effects, type I and type II, two-fluid model"
+  },
+  {
+   "id": "mesoscopic-quantum",
+   "name": "Low-dimensional and topological matter",
+   "scope": "quantum Hall effects, conductance quantisation, Aharonov-Bohm effect, Berry phase, topological insulators, Anderson localisation"
+  },
+  {
+   "id": "soft-matter",
+   "name": "Soft matter and complex fluids",
+   "scope": "polymer scaling, viscoelasticity, colloidal forces, liquid crystals, wetting and Young's equation, non-Newtonian flow, granular media"
+  },
+  {
+   "id": "plasma-physics",
+   "name": "Plasma physics",
+   "scope": "Debye shielding, plasma oscillations, magnetic confinement, guiding-centre drifts, Alfven waves, magnetohydrodynamics, Saha equation"
+  },
+  {
+   "id": "astrophysics-stars",
+   "name": "Stars",
+   "scope": "hydrostatic equilibrium, mass-luminosity relation, Hertzsprung-Russell relations, Eddington limit, stellar lifetimes, Jeans instability, virial equilibrium"
+  },
+  {
+   "id": "astrophysical-observation",
+   "name": "Astronomical measurement",
+   "scope": "magnitude system, parallax and distance ladder, Tully-Fisher and period-luminosity relations, redshift measures, Kepler masses, blackbody colours"
+  },
+  {
+   "id": "atmosphere-weather",
+   "name": "Atmosphere and climate physics",
+   "scope": "lapse rates, geostrophic balance and Coriolis effect, greenhouse effect, Clausius-Clapeyron in the atmosphere, radiative forcing, scale height"
+  },
+  {
+   "id": "ocean-geophysics",
+   "name": "Earth, oceans and geophysics",
+   "scope": "isostasy, seismic wave laws, plate motion, tidal forcing, geomagnetic dynamo, heat flow, ocean wave dispersion"
+  },
+  {
+   "id": "biophysics",
+   "name": "Biological physics",
+   "scope": "Nernst and Goldman equations, diffusion limits in cells, scaling laws of metabolism, low Reynolds number swimming, nerve conduction, molecular motors"
+  },
+  {
+   "id": "measurement-uncertainty",
+   "name": "Measurement, units and uncertainty",
+   "scope": "SI base units and defining constants, propagation of uncertainty, significant figures, systematic against random error, standard error, calibration"
+  },
+  {
+   "id": "signal-measurement-limits",
+   "name": "Limits of measurement and information",
+   "scope": "shot-noise limit, thermal noise floor, Heisenberg limit, Landauer's principle, Nyquist-Shannon sampling, Cramer-Rao bound, time-bandwidth product"
+  },
+  {
+   "id": "materials-mechanics",
+   "name": "Mechanics of materials",
+   "scope": "creep and fatigue laws, plasticity and yield criteria, hardness relations, thermal stress, wear, viscoelastic models, Griffith criterion"
+  },
+  {
+   "id": "friction-contact",
+   "name": "Friction, contact and surfaces",
+   "scope": "Amontons-Coulomb laws, Hertz contact, adhesion, rolling resistance, stick-slip, lubrication regimes, Archard's wear law"
+  },
+  {
+   "id": "vibration-structures",
+   "name": "Vibration of structures",
+   "scope": "modes of beams, plates and shells, Rayleigh's quotient, damping models, transmissibility and isolation, flutter, modal superposition"
+  },
+  {
+   "id": "electrochemistry",
+   "name": "Electrochemistry and energy storage",
+   "scope": "Nernst equation, Faraday's laws of electrolysis, Butler-Volmer kinetics, battery capacity and internal resistance, fuel-cell limits, Debye-Huckel theory"
+  },
+  {
+   "id": "chemical-physics",
+   "name": "Chemical physics and kinetics",
+   "scope": "Arrhenius equation, law of mass action, rate laws, transition-state theory, Le Chatelier's principle, Raoult's and Henry's laws, activation and catalysis"
+  },
+  {
+   "id": "energy-conversion",
+   "name": "Energy conversion limits",
+   "scope": "Betz limit, Shockley-Queisser limit, Carnot bound in practice, thermoelectric figure of merit, heat pumps, Curzon-Ahlborn efficiency"
+  },
+  {
+   "id": "rockets-flight",
+   "name": "Flight and propulsion",
+   "scope": "lift and drag relations, lift-to-drag and range equation, Tsiolkovsky equation, specific impulse, stability margins, propeller and jet momentum theory"
+  },
+  {
+   "id": "electrical-machines",
+   "name": "Electrical machines and power",
+   "scope": "motor and generator relations, back electromotive force, three-phase power, transformer laws, power factor, skin and proximity effects, losses"
+  },
+  {
+   "id": "complex-systems",
+   "name": "Complex systems and scaling",
+   "scope": "power laws, self-organised criticality, renormalisation ideas, fractal dimensions, synchronisation, reaction-diffusion patterns, network scaling"
+  },
+  {
+   "id": "mathematical-physics",
+   "name": "Mathematical tools as physical laws",
+   "scope": "Gauss's and Stokes's theorems, Green's functions, Fourier duality, Helmholtz decomposition, superposition for linear systems, variational principles"
+  },
+  {
+   "id": "approximations-models",
+   "name": "Standard approximations and their limits",
+   "scope": "small-angle and paraxial approximations, point-particle and rigid-body idealisations, continuum hypothesis, quasi-static and adiabatic limits, linearisation, mean-field theory"
+  },
+  {
+   "id": "named-effects",
+   "name": "Named effects",
+   "scope": "Magnus, Coanda, Leidenfrost, Marangoni, Peltier, Seebeck, Barkhausen, Tyndall, Mpemba and other effects that carry a person's name and a definite mechanism"
+  }
+ ],
+ "machine_learning": [
+  {
+   "id": "linear-models",
+   "name": "Linear regression and generalised linear models",
+   "scope": "ordinary least squares, ridge, lasso and elastic net, logistic and Poisson regression, weighted and robust regression, quantile regression"
+  },
+  {
+   "id": "kernel-methods",
+   "name": "Kernel methods and support vector machines",
+   "scope": "support vector classification and regression, kernel trick, Gaussian processes, kernel ridge regression, random Fourier features, Nystrom approximation"
+  },
+  {
+   "id": "nearest-neighbours",
+   "name": "Nearest neighbours and similarity search",
+   "scope": "k-nearest neighbours, distance metrics, locality-sensitive hashing, hierarchical navigable small-world graphs, product quantisation, inverted-file indexes"
+  },
+  {
+   "id": "decision-trees",
+   "name": "Decision trees",
+   "scope": "CART splitting criteria, pruning, handling of missing values and categories, regression trees, oblique and model trees, histogram-based split finding"
+  },
+  {
+   "id": "ensembles",
+   "name": "Ensembles: bagging and forests",
+   "scope": "bagging, random forests, extremely randomised trees, out-of-bag estimates, stacking and blending, isolation forest"
+  },
+  {
+   "id": "boosting",
+   "name": "Boosting",
+   "scope": "AdaBoost, gradient boosting, second-order boosting as in XGBoost, leaf-wise growth, ordered boosting for categories, shrinkage and subsampling, monotonic constraints"
+  },
+  {
+   "id": "probabilistic-classifiers",
+   "name": "Probabilistic classifiers",
+   "scope": "naive Bayes, linear and quadratic discriminant analysis, generative against discriminative models, calibration by Platt scaling and isotonic regression, softmax"
+  },
+  {
+   "id": "clustering",
+   "name": "Clustering",
+   "scope": "k-means and k-means++, Gaussian mixtures, hierarchical clustering, DBSCAN and HDBSCAN, spectral clustering, mean shift, choosing the number of clusters"
+  },
+  {
+   "id": "dimensionality-reduction",
+   "name": "Dimensionality reduction",
+   "scope": "principal component analysis, singular value decomposition, t-SNE, UMAP, independent component analysis, non-negative matrix factorisation, random projection"
+  },
+  {
+   "id": "density-anomaly",
+   "name": "Density estimation and anomaly detection",
+   "scope": "kernel density estimation, one-class SVM, local outlier factor, autoencoder reconstruction error, robust covariance, extreme-value thresholds"
+  },
+  {
+   "id": "bayesian-inference",
+   "name": "Bayesian inference",
+   "scope": "conjugate priors, maximum a posteriori estimation, Markov chain Monte Carlo, Hamiltonian Monte Carlo, variational inference, Laplace approximation, empirical Bayes"
+  },
+  {
+   "id": "graphical-models",
+   "name": "Graphical models and latent variables",
+   "scope": "Bayesian networks, Markov random fields, hidden Markov models and Viterbi decoding, expectation maximisation, belief propagation, conditional random fields, topic models"
+  },
+  {
+   "id": "gradient-descent",
+   "name": "Gradient-based optimisation",
+   "scope": "stochastic gradient descent, momentum and Nesterov, Adam and AdamW, learning-rate schedules and warm-up, gradient clipping, second-order and natural-gradient methods"
+  },
+  {
+   "id": "backpropagation",
+   "name": "Backpropagation and automatic differentiation",
+   "scope": "reverse-mode differentiation, computational graphs, vanishing and exploding gradients, straight-through estimators, checkpointing, implicit differentiation"
+  },
+  {
+   "id": "initialisation-normalisation",
+   "name": "Initialisation and normalisation",
+   "scope": "Xavier and He initialisation, batch, layer and group normalisation, weight normalisation, residual scaling, activation functions and their saturation"
+  },
+  {
+   "id": "regularisation",
+   "name": "Regularisation",
+   "scope": "weight decay, dropout, early stopping, data augmentation, label smoothing, mixup, stochastic depth, spectral normalisation, sharpness-aware training"
+  },
+  {
+   "id": "loss-functions",
+   "name": "Loss functions and objectives",
+   "scope": "cross-entropy, mean squared and absolute error, Huber loss, hinge loss, focal loss, contrastive and triplet losses, ranking losses, proper scoring rules"
+  },
+  {
+   "id": "feedforward-networks",
+   "name": "Feedforward networks and tabular deep learning",
+   "scope": "multilayer perceptrons, universal approximation, embeddings for categories, residual connections, mixture-of-experts, wide-and-deep models"
+  },
+  {
+   "id": "convolutional-networks",
+   "name": "Convolutional networks",
+   "scope": "convolution and pooling, receptive fields, residual and dense blocks, depthwise-separable and dilated convolutions, feature pyramids, U-Net"
+  },
+  {
+   "id": "recurrent-networks",
+   "name": "Recurrent networks and sequence models",
+   "scope": "recurrent cells, LSTM and GRU gating, backpropagation through time, sequence-to-sequence with attention, connectionist temporal classification, state-space layers"
+  },
+  {
+   "id": "transformers",
+   "name": "Transformers and attention",
+   "scope": "scaled dot-product and multi-head attention, positional encodings, encoder and decoder stacks, pre-norm against post-norm, efficient attention variants, key-value caching"
+  },
+  {
+   "id": "language-models",
+   "name": "Language models and text generation",
+   "scope": "autoregressive and masked objectives, tokenisation by byte-pair encoding, sampling by temperature, top-k and nucleus, beam search, perplexity, in-context learning"
+  },
+  {
+   "id": "fine-tuning-transfer",
+   "name": "Transfer learning and fine-tuning",
+   "scope": "pre-training then fine-tuning, low-rank adapters, prompt and prefix tuning, knowledge distillation, catastrophic forgetting, domain adaptation, linear probing"
+  },
+  {
+   "id": "retrieval-embeddings",
+   "name": "Embeddings and retrieval",
+   "scope": "word and sentence embeddings, contrastive pre-training, dense against sparse retrieval, BM25, re-ranking, retrieval-augmented generation, hard-negative mining"
+  },
+  {
+   "id": "generative-models",
+   "name": "Generative models",
+   "scope": "variational autoencoders, generative adversarial networks, normalising flows, diffusion and score-based models, autoregressive image models, classifier-free guidance"
+  },
+  {
+   "id": "self-supervised",
+   "name": "Self-supervised and representation learning",
+   "scope": "contrastive learning, masked prediction, bootstrap methods without negatives, pretext tasks, collapse and how it is prevented, evaluation by probing"
+  },
+  {
+   "id": "computer-vision",
+   "name": "Computer vision methods",
+   "scope": "object detection with anchors and without, non-maximum suppression, semantic and instance segmentation, optical flow, vision transformers, classical features such as SIFT and HOG"
+  },
+  {
+   "id": "speech-audio",
+   "name": "Speech and audio methods",
+   "scope": "mel spectrograms and MFCCs, acoustic models, connectionist temporal classification and transducers, neural vocoders, source separation, voice activity detection"
+  },
+  {
+   "id": "time-series",
+   "name": "Time series and forecasting",
+   "scope": "ARIMA and exponential smoothing, state-space models and Kalman filtering, seasonal decomposition, forecasting with gradient boosting and deep models, backtesting, change-point detection"
+  },
+  {
+   "id": "recommender-systems",
+   "name": "Recommender systems",
+   "scope": "collaborative filtering, matrix factorisation, implicit feedback, two-tower retrieval, learning to rank, cold start, exploration and feedback loops"
+  },
+  {
+   "id": "reinforcement-learning-values",
+   "name": "Reinforcement learning: value methods",
+   "scope": "Markov decision processes, Bellman equations, temporal-difference learning, Q-learning and deep Q-networks, eligibility traces, exploration strategies"
+  },
+  {
+   "id": "reinforcement-learning-policies",
+   "name": "Reinforcement learning: policies and planning",
+   "scope": "policy gradients, actor-critic, proximal policy optimisation, model-based planning, Monte Carlo tree search with networks, offline reinforcement learning, reward shaping"
+  },
+  {
+   "id": "bandits-experiments",
+   "name": "Bandits and online experiments",
+   "scope": "epsilon-greedy, upper confidence bounds, Thompson sampling, contextual bandits, A/B test design, sequential testing, variance reduction with covariates"
+  },
+  {
+   "id": "causal-inference",
+   "name": "Causal inference",
+   "scope": "potential outcomes, confounding and adjustment, propensity scores, instrumental variables, difference in differences, regression discontinuity, causal graphs and do-calculus"
+  },
+  {
+   "id": "graph-learning",
+   "name": "Learning on graphs",
+   "scope": "message-passing networks, graph convolution and attention, node embeddings by random walks, link prediction, over-smoothing, PageRank and label propagation"
+  },
+  {
+   "id": "feature-engineering",
+   "name": "Feature engineering and preprocessing",
+   "scope": "scaling and normalisation, encoding of categories, binning, interaction and polynomial features, target encoding and its leakage, text features with TF-IDF, hashing trick"
+  },
+  {
+   "id": "missing-data-imbalance",
+   "name": "Missing data and class imbalance",
+   "scope": "imputation methods, missingness mechanisms, resampling and SMOTE, class weights, threshold moving, handling of outliers"
+  },
+  {
+   "id": "feature-selection",
+   "name": "Feature selection and importance",
+   "scope": "filter, wrapper and embedded methods, mutual information, permutation importance, recursive elimination, stability selection, multicollinearity"
+  },
+  {
+   "id": "evaluation-metrics",
+   "name": "Evaluation metrics",
+   "scope": "precision, recall and F-scores, ROC and precision-recall curves, log loss and Brier score, ranking metrics, regression metrics, calibration error"
+  },
+  {
+   "id": "validation-selection",
+   "name": "Validation and model selection",
+   "scope": "cross-validation variants, nested cross-validation, hold-out design, time-aware and grouped splits, bias-variance trade-off, information criteria, leakage prevention"
+  },
+  {
+   "id": "hyperparameter-search",
+   "name": "Hyperparameter search and automation",
+   "scope": "grid and random search, Bayesian optimisation, successive halving and Hyperband, population-based training, neural architecture search, early-stopping rules"
+  },
+  {
+   "id": "statistical-inference",
+   "name": "Statistical inference",
+   "scope": "hypothesis tests, confidence intervals, bootstrap and permutation tests, multiple-comparison corrections, effect sizes, power analysis, maximum likelihood"
+  },
+  {
+   "id": "resampling-uncertainty",
+   "name": "Uncertainty estimation",
+   "scope": "conformal prediction, deep ensembles, Monte Carlo dropout, quantile and interval regression, Bayesian neural networks, calibration under shift"
+  },
+  {
+   "id": "interpretability",
+   "name": "Interpretability and explanation",
+   "scope": "Shapley values, LIME, partial dependence and accumulated local effects, saliency and integrated gradients, counterfactual explanations, probing of representations"
+  },
+  {
+   "id": "fairness-robustness",
+   "name": "Fairness, robustness and privacy",
+   "scope": "fairness criteria and their conflicts, adversarial examples and adversarial training, distribution shift, differential privacy, federated learning, membership inference"
+  },
+  {
+   "id": "data-management",
+   "name": "Data pipelines and data quality",
+   "scope": "deduplication, label noise and its estimation, weak supervision, active learning, data versioning, train-serving skew, sampling design"
+  },
+  {
+   "id": "scalable-learning",
+   "name": "Scaling training and inference",
+   "scope": "mini-batching, data-parallel and distributed training, mixed precision, quantisation, pruning, distillation for deployment, batching and caching at inference"
+  },
+  {
+   "id": "sequence-alignment-structure",
+   "name": "Structured prediction and search",
+   "scope": "dynamic-programming decoders, beam search, constrained decoding, structured losses, learning to search, energy-based models"
+  },
+  {
+   "id": "matrix-tensor-methods",
+   "name": "Matrix and tensor methods for data",
+   "scope": "low-rank approximation, alternating least squares, tensor decompositions, matrix completion, randomised numerical linear algebra, sketching"
+  },
+  {
+   "id": "information-theory-learning",
+   "name": "Information theory in learning",
+   "scope": "entropy and cross-entropy, Kullback-Leibler divergence, mutual information, minimum description length, rate-distortion, information bottleneck, evidence lower bound"
+  }
+ ]
+}

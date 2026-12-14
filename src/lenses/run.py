@@ -10,7 +10,7 @@ import sys
 import time
 from dataclasses import asdict, dataclass
 
-from . import design, merge
+from . import design, merge, toolkit
 from . import requests as rq
 from .calls import Caller, log, write_atomically
 from .merge import FindingBook, cosine
@@ -270,7 +270,30 @@ def cross_file_pairs(book: FindingBook, items: list) -> list:
     return pairs
 
 
-def check_run_identity(run_directory: str, snapshot) -> None:
+def kept_toolkit(run_directory: str, count, languages, also) -> tuple:
+    """(count, languages, also) of the reminders an expert gets; None asks
+    for the default. A run keeps what it started with, because its cached
+    reviews answer prompts that held those reminders; a run from before
+    there were any has none."""
+    path = os.path.join(run_directory, "run.json")
+    if not os.path.exists(path):
+        return (toolkit.DEFAULT_COUNT if count is None else count,
+                list(toolkit.DEFAULT_LANGUAGES if languages is None else languages), list(also or []))
+    with open(path, encoding="utf-8") as handle:
+        stored = json.load(handle)
+    kept = int(stored.get("toolkit", 0)), list(stored.get("gems", [])), list(stored.get("also", []))
+    asked = (kept[0] if count is None else count, kept[1] if languages is None else list(languages),
+             kept[2] if also is None else list(also))
+    if asked != kept and (asked[0] or kept[0]):
+        def said(setting):
+            return "--toolkit %d --gems %s --also %s" % (
+                setting[0], ",".join(setting[1]) or "none", ",".join(setting[2]) or "none")
+        raise SystemExit("%s was started with %s; its cached reviews would not match %s. Use a new --run "
+                         "directory, or leave the options out." % (run_directory, said(kept), said(asked)))
+    return kept
+
+
+def check_run_identity(run_directory: str, snapshot, toolkit_count: int = 0, gems=(), also=()) -> None:
     """One run directory holds one state of one project. Cached answers are
     about that state, so a different state needs a new directory."""
     path = os.path.join(run_directory, "run.json")
@@ -283,7 +306,9 @@ def check_run_identity(run_directory: str, snapshot) -> None:
                 "would be about the old state: use a new --run directory." % (
                     run_directory, earlier, snapshot.digest))
     else:
-        write_atomically(path, json.dumps({"project_digest": snapshot.digest, "created": time.time()}))
+        write_atomically(path, json.dumps({"project_digest": snapshot.digest, "created": time.time(),
+                                           "toolkit": toolkit_count, "gems": list(gems),
+                                           "also": list(also)}))
 
 
 def review_project(snapshot, experts: list, backend, settings: Settings, run_directory: str,

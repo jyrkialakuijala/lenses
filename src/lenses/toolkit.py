@@ -1,0 +1,186 @@
+"""Reminders dealt to each expert: a few algorithms and coding gems, and on
+request anti-patterns, performance rules, laws of physics and machine
+learning methods.
+
+The library (the JSON files in library/, written by the scripts in tools/)
+holds short descriptions in categories. By default every expert gets three
+algorithms and three Python gems, in two or three sentences each, as things
+fresh in mind, so that two experts with similar viewpoints still attend to
+different things. Other languages can be chosen for the gems; with several,
+each gives two. The other kinds, and the full descriptions of the
+algorithms, are dealt only when asked for: on the planted-defect benchmark
+the short default found as much as no reminders, while everything at once
+(about 2600 words a prompt) found less. See `counts`.
+
+Entries are dealt like cards from a shuffled pack, not drawn independently:
+the pack goes round before an entry comes again, so all are used about
+equally often, and one expert never holds two entries of one category.
+"""
+
+import dataclasses
+import hashlib
+import json
+import os
+
+LIBRARY = os.path.join(os.path.dirname(__file__), "library")
+KINDS = (("algorithms", "Algorithms and approaches"), ("anti_patterns", "Anti-patterns and traps"),
+         ("performance_rules", "Performance rules of thumb"), ("physics_laws", "Laws of physics"),
+         ("machine_learning", "Machine learning and data science methods"),
+         ("rust_gems", "Rust coding gems"),
+         ("cpp_gems", "C++ coding gems"), ("python_gems", "Python coding gems"),
+         ("typescript_gems", "TypeScript and JavaScript coding gems"), ("go_gems", "Go coding gems"))
+# The languages that have gems and anti-patterns of their own. A review deals
+# those of the languages asked for; "auto" tells them from the file names.
+LANGUAGE_SUFFIXES = {
+    "rust": (".rs",),
+    "cpp": (".cc", ".cpp", ".cxx", ".c", ".h", ".hh", ".hpp", ".hxx"),
+    "python": (".py", ".pyi"),
+    "typescript": (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"),
+    "go": (".go",),
+}
+DETAILS = os.path.join(LIBRARY, "algorithm_details.json")
+FROM_SOURCE = os.path.join(LIBRARY, "source_tricks.json")
+DEFAULT_COUNT = 3
+DEFAULT_LANGUAGES = ("python",)
+# What a review can deal besides algorithms and gems, by the name it is asked for.
+EXTRAS = {"traps": "anti_patterns", "performance": "performance_rules", "physics": "physics_laws",
+          "learning": "machine_learning"}
+FULL = "full"  # asks for the full description of each algorithm, not only its summary
+
+HEADING = "WHAT YOU HAVE FRESH IN MIND"
+FOR_REVIEW = """You went through these again recently and know them well. They are part of how you look at this scope, not a checklist: where one sharpens a suspicion that belongs to your viewpoint, use it; where none applies, ignore them. A project is not at fault for not using an algorithm or a gem, nor for being written in another language than the examples; an anti-pattern counts only where you find it in the files, with a concrete case in which it fails."""
+FOR_CODING = """You went through these again recently and know them well. They are tools at hand, not requirements: use one where it solves the problem in front of you better than the obvious way, in the language of the project, and leave the others alone."""
+
+
+def load_library() -> dict:
+    """kind -> list of entries {id, name, description, category, category_name}."""
+    library = {}
+    for kind, _ in KINDS:
+        with open(os.path.join(LIBRARY, kind + ".json"), encoding="utf-8") as handle:
+            content = json.load(handle)
+        library[kind] = [dict(entry, category=category["id"], category_name=category["name"], kind=kind,
+                              language=category.get("language", ""))
+                         for category in content["categories"] for entry in category["entries"]]
+    if os.path.exists(DETAILS):  # the full descriptions of the algorithms, where they are written
+        with open(DETAILS, encoding="utf-8") as handle:
+            details = json.load(handle)["details"]
+        library["algorithms"] = [dict(entry, **details.get(entry["id"], {})) for entry in library["algorithms"]]
+    if os.path.exists(FROM_SOURCE):  # techniques read from real source code join the algorithms
+        with open(FROM_SOURCE, encoding="utf-8") as handle:
+            content = json.load(handle)
+        library["algorithms"] += [
+            dict(entry, category=category["id"], category_name=category["name"], kind="algorithms", language="")
+            for category in content["categories"] for entry in category["entries"]]
+    return library
+
+
+def library_hash() -> str:
+    digest = hashlib.sha256()
+    for path in [os.path.join(LIBRARY, kind + ".json") for kind, _ in KINDS] + [DETAILS, FROM_SOURCE]:
+        if os.path.exists(path):
+            with open(path, "rb") as handle:
+                digest.update(handle.read())
+    return digest.hexdigest()[:16]
+
+
+def deal(entries: list, hands: int, count: int, rng) -> list:
+    """`hands` lists of `count` entries. The pack is shuffled and dealt out;
+    an entry whose category a hand already holds waits for the next hand."""
+    if count > len({entry["category"] for entry in entries}):
+        raise ValueError("a hand of %d needs %d categories" % (count, count))
+    pack, dealt = [], []
+    for _ in range(hands):
+        hand, waiting = [], []
+        while len(hand) < count:
+            if not pack:
+                pack = list(entries)
+                rng.shuffle(pack)
+                # After a new shuffle an entry can meet itself in the hand that spans the two packs.
+                pack = [e for e in pack if e not in hand] + [e for e in pack if e in hand]
+            entry = pack.pop(0)
+            if any(entry["category"] == held["category"] for held in hand):
+                waiting.append(entry)
+            else:
+                hand.append(entry)
+        pack = waiting + pack
+        dealt.append(hand)
+    return dealt
+
+
+def shown(entry: dict, full: bool = False) -> str:
+    line = "- %s (%s): %s" % (entry["name"], entry["category_name"], entry["description"])
+    if full and entry.get("detail"):  # the full description, set off under its one-line summary
+        line += "\n\n" + "\n".join("    " + text if text else "" for text in entry["detail"].splitlines()) + "\n"
+    return line
+
+
+def reminder_text(hands: dict, introduction: str = FOR_REVIEW, full: bool = False) -> str:
+    """`hands`: kind -> entries; the block that goes into a prompt."""
+    parts = [HEADING + "\n" + introduction]
+    for kind, title in KINDS:
+        if hands.get(kind):
+            parts.append(title + "\n" + "\n".join(shown(entry, full) for entry in hands[kind]))
+    return "\n\n".join(parts)
+
+
+def languages_of(paths) -> list:
+    """The languages among `paths` that the library has entries for; the
+    default when the project is written in none of them."""
+    paths = [path.lower() for path in paths]
+    found = [name for name, suffixes in LANGUAGE_SUFFIXES.items() if any(p.endswith(suffixes) for p in paths)]
+    return found or list(DEFAULT_LANGUAGES)
+
+
+def chosen(library: dict, languages) -> dict:
+    """The library cut down to `languages`: the gems of those languages, and
+    the entries that belong to no language or to one of them."""
+    return {kind: [entry for entry in entries if not entry.get("language") or entry["language"] in languages]
+            for kind, entries in library.items()
+            if not kind.endswith("_gems") or kind[:-len("_gems")] in languages}
+
+
+def counts(count: int, languages, also=()) -> dict:
+    """How many entries of each kind one agent gets: `count` algorithms;
+    `count` gems when one language is chosen, and one fewer of each language
+    when several are; one fewer than `count` of each kind named in `also`
+    (see EXTRAS). Never fewer than one of a kind."""
+    fewer = max(1, count - 1)
+    numbers = {"algorithms": count}
+    for name in also:
+        if name in EXTRAS:
+            numbers[EXTRAS[name]] = fewer
+    for language in languages:
+        numbers[language + "_gems"] = count if len(languages) == 1 else fewer
+    return numbers
+
+
+def equip(experts: list, count: int, rng, library: dict = None, languages=DEFAULT_LANGUAGES, also=()) -> tuple:
+    """The experts with their reminders, and what each was given: expert
+    id -> entry ids. `count` and `also`: see `counts`. The deal depends on
+    the set of expert ids, not on their order."""
+    if count <= 0:
+        return list(experts), {}
+    library = chosen(load_library() if library is None else library, languages)
+    numbers = counts(count, languages, also)
+    kinds = [kind for kind, _ in KINDS if kind in numbers]
+    order = sorted(range(len(experts)), key=lambda index: experts[index].id)
+    hands = [{} for _ in experts]
+    for kind in kinds:
+        dealt = deal(library[kind], len(experts), numbers[kind], rng.fork("toolkit:" + kind))
+        for index, hand in zip(order, dealt):
+            hands[index][kind] = hand
+    equipped = [dataclasses.replace(expert, reminders=reminder_text(hand, full=FULL in also))
+                for expert, hand in zip(experts, hands)]
+    given = {expert.id: ["%s:%s" % (kind, entry["id"]) for kind in kinds for entry in hand[kind]]
+             for expert, hand in zip(experts, hands)}
+    return equipped, given
+
+
+def hand_for(label: str, count: int, library: dict = None, languages=DEFAULT_LANGUAGES, also=()) -> dict:
+    """kind -> entries for one coding agent, a pure function of `label`."""
+    from .rng import Rng
+    library = chosen(load_library() if library is None else library, languages)
+    numbers = counts(count, languages, also)
+    rng = Rng(int.from_bytes(hashlib.sha256(label.encode()).digest()[:8], "little"))
+    return {kind: deal(library[kind], 1, numbers[kind], rng.fork("toolkit:" + kind))[0]
+            for kind, _ in KINDS if kind in numbers}

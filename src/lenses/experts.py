@@ -2,7 +2,7 @@
 
 An expert has `values`, the coordinates the review learns over and balances
 (for example its concern and its stance), a `viewpoint` text that goes into
-the prompt, and a system prompt.
+the prompt, a system prompt, and optionally reminders dealt from the library.
 """
 
 from dataclasses import dataclass
@@ -19,6 +19,7 @@ class Expert:
     values: tuple  # ((axis, value), ...)
     viewpoint: str
     system: str
+    reminders: str = ""  # see toolkit.py; a block of its own in the prompt
 
 
 def taxonomy_experts(taxonomy: dict) -> list:

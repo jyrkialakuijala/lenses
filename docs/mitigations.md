@@ -18,7 +18,7 @@ Status: implemented in version 0.2.0, except what is listed here.
   be true, for the planted project, are not built.
 - D6: cross-file duplicates are proposed by word overlap, not by BGE.
 - Decisions taken by the owner: Apache-2.0; Windows is not broken on
-  purpose but not tested; the nine pinned experts stay mandatory (T0050).
+  purpose but not tested; the pinned experts (ten since the purpose-and-principles architect was added) stay mandatory (T0050).
 
 Everything below this line is the plan as it was written before the work,
 kept as a record. "Today" in it means version 0.1, and the sections on

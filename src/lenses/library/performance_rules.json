@@ -1,0 +1,1407 @@
+{
+ "kind": "performance_rules",
+ "title": "performance rules of thumb: the numbers and habits an engineer estimates with",
+ "model": "claude-opus-5-5",
+ "categories": [
+  {
+   "id": "latency-hierarchy",
+   "name": "The latency hierarchy",
+   "entries": [
+    {
+     "id": "latency-hierarchy/an-l1-hit-costs-four-or-five-cycles",
+     "name": "An L1 hit costs four or five cycles",
+     "description": "An L1 data-cache hit costs about 4–5 cycles load-to-use, roughly 1 ns. A register operand adds nothing beyond the instruction itself. L1 holds only 32–64 KB per core, depending on the core. A hot working set that fits there runs near peak, but a dependent pointer chase still manages only one hop per 4–5 cycles."
+    },
+    {
+     "id": "latency-hierarchy/an-l2-hit-costs-about-a-dozen-cycles",
+     "name": "An L2 hit costs about a dozen cycles",
+     "description": "An L2 hit costs about 12–16 cycles (3–5 ns), roughly three times an L1 hit. Private L2 per core ranges from 512 KB to 2–3 MB, depending on the processor generation. That size is the realistic budget for a per-thread structure, such as a lookup or hash table, that must stay fast under random access."
+    },
+    {
+     "id": "latency-hierarchy/an-l3-hit-costs-tens-of-cycles",
+     "name": "An L3 hit costs tens of cycles",
+     "description": "An L3 hit costs about 30–70 cycles (10–25 ns). The shared L3 is split into slices on a ring or mesh, so latency grows with core count and with distance to the slice. Reaching another chiplet's cache costs more. Treat L3 as shared, slower and contended capacity, not as a larger L2."
+    },
+    {
+     "id": "latency-hierarchy/a-dram-miss-costs-100-ns-hundreds-of-cycles",
+     "name": "A DRAM miss costs ~100 ns, hundreds of cycles",
+     "description": "A load that misses every cache costs about 70–100 ns on a desktop and 100–150 ns on a large server, or 300–600 cycles. A 4-wide core could issue over a thousand instructions in that time. Extra arithmetic that avoids a miss, such as a tighter encoding or recomputation, usually pays off. Count misses before counting instructions."
+    },
+    {
+     "id": "latency-hierarchy/each-step-outward-costs-three-to-a-thousand-times-more",
+     "name": "Each step outward costs three to a thousand times more",
+     "description": "Moving outward, L2 costs about 3× L1, L3 about 3× L2, and DRAM 5–7× L3. Flash costs roughly 1000× DRAM, a disk seek about 100× flash, and a cross-continent round trip about 10× a seek. The level a working set lives in predicts its access cost within about a factor of two. Estimate by size: does it fit in ~48 KB, ~2 MB, ~32 MB, or nothing?"
+    },
+    {
+     "id": "latency-hierarchy/quoted-latencies-are-for-dependent-accesses",
+     "name": "Quoted latencies are for dependent accesses",
+     "description": "Latency figures assume each load waits for the previous one, as in walking a linked list. A core keeps roughly 10–20 or more cache misses in flight, so independent random loads overlap and get several times the throughput. In review, find serial pointer chasing; batching or interleaving lookups recovers that parallelism."
+    },
+    {
+     "id": "latency-hierarchy/an-nvme-flash-read-takes-tens-of-microseconds",
+     "name": "An NVMe flash read takes tens of microseconds",
+     "description": "A random 4 KB read from NVMe TLC flash takes about 50–100 µs; low-latency SLC or Optane-class parts take about 10 µs. That is roughly 1000× DRAM. Writes are acknowledged once they reach the device cache, but fsync costs more. A serial chain that touches flash once per operation is capped near 10–20 k operations per second."
+    },
+    {
+     "id": "latency-hierarchy/a-random-spinning-disk-access-costs-5-10-ms",
+     "name": "A random spinning-disk access costs 5–10 ms",
+     "description": "A random read on a 7200 rpm disk costs a 4–8 ms seek plus an average of half a rotation (about 4 ms). That allows only about 100–200 random I/Os per second, almost regardless of transfer size. This is ~100× flash and ~100,000× DRAM, so designs doing random disk reads per request must cache, batch or sort them."
+    },
+    {
+     "id": "latency-hierarchy/a-data-centre-round-trip-takes-tens-of-microseconds",
+     "name": "A data-centre round trip takes tens of microseconds",
+     "description": "A round trip to another machine in the same data centre takes about 10–50 µs over kernel TCP. Software stacks and switches dominate, not distance. Kernel-bypass or RDMA brings this to 2–5 µs, and tail latency under load reaches milliseconds. One remote hop costs about a local flash read, so avoid chatty, sequential RPCs."
+    },
+    {
+     "id": "latency-hierarchy/a-cross-continent-round-trip-takes-tens-of-milliseconds",
+     "name": "A cross-continent round trip takes tens of milliseconds",
+     "description": "Light in fibre covers about 200 km per ms, so a round trip costs at least 1 ms per 100 km of route; real routes add 30–50%. US coast to coast is ~60–80 ms, transatlantic ~70–90 ms, and Europe–Australia 250 ms or more. No engineering removes this. Reduce sequential round trips or move the data closer."
+    }
+   ]
+  },
+  {
+   "id": "cache-behaviour",
+   "name": "Cache behaviour",
+   "entries": [
+    {
+     "id": "cache-behaviour/count-cache-lines-touched-not-bytes",
+     "name": "Count cache lines touched, not bytes",
+     "description": "A cache line is 64 bytes on x86 and most Arm servers, and 128 bytes on Apple M-series. Every access fetches the whole line, and Intel's adjacent-line prefetcher often brings in the neighbouring line of its 128-byte pair as well. Cost follows the number of distinct lines touched, so keep fields used together in one line and align hot structures to 64 bytes."
+    },
+    {
+     "id": "cache-behaviour/sequential-streaming-beats-random-access-tenfold",
+     "name": "Sequential streaming beats random access tenfold",
+     "description": "Reading memory sequentially gives roughly 10–30 GB/s on one core because the prefetchers hide latency. Random accesses that depend on each other get one 64-byte line per ~100 ns from DRAM, which is under 1 GB/s. Because of this 10–50× gap, linear scans and sorted arrays beat pointer-linked trees and lists up to surprisingly large sizes."
+    },
+    {
+     "id": "cache-behaviour/working-set-crossing-a-cache-level-drops-speed",
+     "name": "Working set crossing a cache level drops speed",
+     "description": "Throughput falls in steps as the working set outgrows L1d (32–48 KiB), then L2 (about 1–3 MiB per core), then the core's share of L3 (a few MiB per core; 30–100+ MiB per socket). Other data and other threads also use each level, so size tiles for about half the nominal capacity. Benchmark at sizes on both sides of each step."
+    },
+    {
+     "id": "cache-behaviour/what-defeats-the-hardware-prefetcher",
+     "name": "What defeats the hardware prefetcher",
+     "description": "Prefetchers follow constant strides, forwards or backwards, across a few to a few dozen streams at once. The L2 streamer stops at 4 KiB page boundaries. Pointer chasing, data-dependent indices, irregular strides and too many interleaved streams all defeat them. Turn such access into sequential passes over arrays, or sort the indices before gathering."
+    },
+    {
+     "id": "cache-behaviour/independent-misses-overlap-dependent-misses-serialise",
+     "name": "Independent misses overlap; dependent misses serialise",
+     "description": "A core keeps roughly 10–30 cache misses in flight at once, and recent cores allow more at L2. Independent random loads therefore run about 10× faster than a chain where each address comes from the previous load. Interleave several hash probes or tree descents, and avoid designs where every address depends on the last miss."
+    },
+    {
+     "id": "cache-behaviour/power-of-two-strides-cause-associativity-conflicts",
+     "name": "Power-of-two strides cause associativity conflicts",
+     "description": "L1d usually has 64 sets of 8–12 ways, so addresses 4 KiB apart compete for the same set. A power-of-two stride, such as walking down a column of a matrix with 4096-byte rows, uses only a few sets, which shrinks the usable cache to a few lines. Pad the row pitch by one cache line, and question power-of-two dimensions in hot loops."
+    },
+    {
+     "id": "cache-behaviour/lookup-tables-are-cheap-only-while-cached",
+     "name": "Lookup tables are cheap only while cached",
+     "description": "A 256-byte table occupies four lines and costs almost nothing. A 64 KiB table fills L1d and pushes out the caller's data, and misses cost hundreds of cycles. Microbenchmarks keep the table hot, so they make it look better than it is. Judge tables inside the real program, and prefer computing the value when that takes a few dozen cycles or less."
+    },
+    {
+     "id": "cache-behaviour/software-prefetch-needs-distance-and-unpredictable-addresses",
+     "name": "Software prefetch needs distance and unpredictable addresses",
+     "description": "Software prefetch helps only when the hardware cannot predict the address, as with gathers or batched hash lookups, and the address is known hundreds of cycles in advance. Set the distance to miss latency divided by time per iteration, often 10–50 iterations. On sequential data it only adds instructions. A wrong distance makes it useless or harmful, so measure."
+    },
+    {
+     "id": "cache-behaviour/code-size-has-its-own-cache-limits",
+     "name": "Code size has its own cache limits",
+     "description": "L1i holds 32–64 KiB on x86 (more on Apple), and the decoded-µop cache holds a few thousand µops. When hot code outgrows them the front end stalls, which a single-loop microbenchmark never shows. In large servers and interpreters, heavy inlining, unrolling and template expansion can slow the whole program, so keep hot paths compact and move cold error handling out of line."
+    },
+    {
+     "id": "cache-behaviour/shared-l3-is-only-a-per-core-slice",
+     "name": "Shared L3 is only a per-core slice",
+     "description": "L3 is shared by all cores (on AMD, by each 8-core chiplet), so under full load each core effectively gets roughly 1–4 MB, not the tens of MB quoted. Other threads and processes evict your lines. Size blocks and tables to private L2 (about 1–2 MB) plus that slice, and benchmark with every core busy."
+    }
+   ]
+  },
+  {
+   "id": "tlb-paging",
+   "name": "TLB, paging and NUMA",
+   "entries": [
+    {
+     "id": "tlb-paging/tlb-reach-with-4-kib-pages",
+     "name": "TLB reach with 4 KiB pages",
+     "description": "With 4 KiB pages, the first-level data TLB (roughly 64–96 entries) covers only about 256–384 KiB, and the second-level TLB (1.5k–3k entries) about 6–12 MiB, depending on the core. Random access over more than that misses the TLB almost every time, even when the data still hits L3. Size hot random-access structures against TLB reach, not only against cache size."
+    },
+    {
+     "id": "tlb-paging/huge-pages-multiply-tlb-reach",
+     "name": "Huge pages multiply TLB reach",
+     "description": "One 2 MiB page replaces 512 TLB entries. The same second-level TLB then covers several GiB instead of about 10 MiB, and each page walk is one level shorter. Large random-access heaps, hash tables and graphs often gain 10–30%. For such regions use madvise(MADV_HUGEPAGE) or hugetlbfs. Streaming code gains little."
+    },
+    {
+     "id": "tlb-paging/cost-of-a-tlb-miss-and-page-walk",
+     "name": "Cost of a TLB miss and page walk",
+     "description": "A first-level TLB miss that hits the second level costs about 5–10 cycles. A full walk reads four or five levels of page table. That takes 20–40 cycles when those entries are cached, but hundreds when they come from DRAM, as in random access over many GiB. Treat it as roughly one extra memory access per random load."
+    },
+    {
+     "id": "tlb-paging/minor-faults-make-first-touch-slow",
+     "name": "Minor faults make first touch slow",
+     "description": "The first touch of a freshly mapped anonymous page takes a minor fault: kernel entry, page allocation, zeroing and a page-table update. That costs about 0.5–2 µs per 4 KiB page, so first-touching a new buffer runs at a few GB/s, slower than memcpy. Reuse buffers rather than mapping fresh ones each time, or prefault outside the hot path (MAP_POPULATE)."
+    },
+    {
+     "id": "tlb-paging/major-faults-cost-storage-latency",
+     "name": "Major faults cost storage latency",
+     "description": "A major fault reads the page from storage. That takes about 10–100 µs from an NVMe SSD and 5–10 ms from a spinning disk, against under 1 µs for a minor fault. Random access through a non-resident mmapped file therefore runs at the device's IOPS, not at memory speed. Use readahead hints or explicit asynchronous I/O when residency is uncertain."
+    },
+    {
+     "id": "tlb-paging/numa-placement-follows-first-touch",
+     "name": "NUMA placement follows first touch",
+     "description": "By default, Linux puts a page on the NUMA node of the thread that first writes to it, not the thread that allocated it. If one thread initialises a big array, all of it lands on one node, and parallel workers later compete for one memory controller. Initialise in parallel, split the same way as the computation, and pin threads to cores."
+    },
+    {
+     "id": "tlb-paging/cross-node-memory-access-penalty",
+     "name": "Cross-node memory access penalty",
+     "description": "On two-socket servers, remote-node memory has roughly 1.3–2× local latency (about 80–100 ns local against 130–200 ns remote). Its bandwidth is limited by the inter-socket links, often a fraction of local DRAM bandwidth. Chiplet CPUs add smaller differences within one socket. Keep each thread's data on its own node, and replicate read-mostly tables per node."
+    },
+    {
+     "id": "tlb-paging/tlb-shootdowns-on-unmap-and-mprotect",
+     "name": "TLB shootdowns on unmap and mprotect",
+     "description": "Unmapping or changing protection on memory in a multithreaded process forces a TLB shootdown: an interrupt to every core running that process. It costs several to tens of µs and grows with core count. An allocator that calls munmap or madvise on every free stalls all threads. Batch releases, keep freed memory mapped, and keep mprotect out of hot paths."
+    },
+    {
+     "id": "tlb-paging/page-sized-strides-miss-the-tlb-every-access",
+     "name": "Page-sized strides miss the TLB every access",
+     "description": "A stride of 4 KiB or more lands on a new page with every access. Walking down a column of a row-major matrix with long rows does this. Then each load may need a page walk on top of its cache miss. Tile or transpose the data so the inner loop stays within a few pages."
+    },
+    {
+     "id": "tlb-paging/fork-copies-page-tables",
+     "name": "fork copies page tables",
+     "description": "fork() copies the parent's page tables, about 2 MiB of entries per GiB mapped with 4 KiB pages. Forking a process that maps tens of GiB therefore takes milliseconds to over 100 ms, and every later write to a shared page takes a copy-on-write fault. To launch child processes from large processes, use posix_spawn or vfork. Huge pages also cut the cost."
+    }
+   ]
+  },
+  {
+   "id": "instruction-costs",
+   "name": "Costs of single operations",
+   "entries": [
+    {
+     "id": "instruction-costs/simple-integer-operations-cost-about-one-cycle",
+     "name": "Simple integer operations cost about one cycle",
+     "description": "Add, subtract, bitwise logic, compare and shifts by a constant have 1-cycle latency, and a current core issues roughly 3–6 of them per cycle. Beside a cache miss (100+ cycles) or a mispredicted branch (~15–20), they are effectively free. So don't replace a few of them with a table lookup or a branch. Count loads and dependencies instead."
+    },
+    {
+     "id": "instruction-costs/integer-multiply-is-cheap-and-pipelined",
+     "name": "Integer multiply is cheap and pipelined",
+     "description": "A 32- or 64-bit integer multiply has about 3–4 cycles of latency and a throughput of one per cycle. The full 64×64→128-bit product (mul/mulx) costs about the same plus a uop or two. That makes multiply-shift hashing, index arithmetic and fixed-point scaling cheap. Rewriting multiplies as shifts and adds by hand rarely pays, because compilers already do it for small constants."
+    },
+    {
+     "id": "instruction-costs/integer-division-by-a-runtime-value-is-slow",
+     "name": "Integer division by a runtime value is slow",
+     "description": "A 64-bit divide takes about 10–20 cycles on recent cores (Ice Lake, Zen 3 and later) and 35–90 on older Intel. It is data-dependent and poorly pipelined. A compile-time-constant divisor becomes a multiply plus shift (~4 cycles). If a runtime divisor is reused, precompute its reciprocal (libdivide). Treat a divide in a hot loop as something to flag in review."
+    },
+    {
+     "id": "instruction-costs/prefer-32-bit-or-double-division-to-64-bit",
+     "name": "Prefer 32-bit or double division to 64-bit",
+     "description": "On many cores a double divide (~13–15 cycles of latency, one every 4–5) beats a 64-bit integer divide. On older Intel, a 32-bit integer divide costs roughly a third as much as a 64-bit one. So use 32-bit operands when values fit. Converting two 32-bit integers to double, dividing and truncating gives the exact quotient. This does not hold for 64-bit operands."
+    },
+    {
+     "id": "instruction-costs/modulo-by-a-variable-size-is-a-division",
+     "name": "Modulo by a variable size is a division",
+     "description": "x % n with a runtime n costs a full integer divide, roughly 10–90 cycles. With power-of-two sizes it becomes a 1-cycle AND. For any other range, Lemire's (uint64)x*n >> 32 maps a 32-bit hash into [0,n) with one multiply. Signed / and % by 2^k need extra fix-up instructions for negative values, so use unsigned types for indices."
+    },
+    {
+     "id": "instruction-costs/floating-point-add-multiply-and-fma-about-4-cycles",
+     "name": "Floating-point add, multiply and FMA: about 4 cycles",
+     "description": "Scalar FP add, multiply and fused multiply-add have about 3–5 cycles of latency, and most cores sustain two per cycle. Float and double cost the same per instruction; float only gains through twice as many SIMD lanes and half the memory traffic. So converting double to float speeds up vectorised or bandwidth-bound code, not scalar arithmetic."
+    },
+    {
+     "id": "instruction-costs/fp-divide-and-square-root-3-5-a-multiply",
+     "name": "FP divide and square root: 3–5× a multiply",
+     "description": "A double divide has about 13–15 cycles of latency and completes one every 4–5 cycles; sqrt has about 15–20 cycles, one every 4–6. Float is somewhat faster, and wide vectors may halve throughput. The divider is only partly pipelined. When dividing repeatedly by the same value, multiply by its reciprocal. Compilers won't do this without -freciprocal-math, because the result can differ by 1 ulp."
+    },
+    {
+     "id": "instruction-costs/transcendental-functions-cost-tens-to-hundreds-of-cycles",
+     "name": "Transcendental functions cost tens to hundreds of cycles",
+     "description": "Scalar libm exp, log, sin and cos take roughly 20–100 cycles each and pow more. sin or cos of a huge argument goes to a slow range-reduction path. Vector libraries (libmvec, SLEEF, SVML) reach a few cycles per element. Hoist these calls out of loops, use recurrences or algebra (exp(a)·exp(b)=exp(a+b)), and vectorise anything evaluated millions of times."
+    },
+    {
+     "id": "instruction-costs/popcount-and-bit-scans-need-the-right-target",
+     "name": "Popcount and bit scans need the right target",
+     "description": "popcnt, lzcnt and tzcnt are single instructions with 1–3 cycles of latency and a throughput of at least one per cycle. You only get them when the compiler targets them: x86-64-v2 for popcnt, v3 for lzcnt/tzcnt, or an equivalent -march. A baseline build instead emits a 10–15-instruction bit trick or a library call. Check the build flags before judging a bitset or rank/select design."
+    },
+    {
+     "id": "instruction-costs/numeric-conversions-are-cheap-with-known-exceptions",
+     "name": "Numeric conversions are cheap, with known exceptions",
+     "description": "int↔double and float↔double conversions are single instructions with about 4–7 cycles of latency, so mixing types costs little. The exceptions are unsigned 64-bit↔double before AVX-512, which needs several instructions or a branch, and floor or round without SSE4.1, which may become a library call. For round-to-nearest conversion to integer, use lrint rather than round followed by a cast."
+    }
+   ]
+  },
+  {
+   "id": "branches",
+   "name": "Branches and speculation",
+   "entries": [
+    {
+     "id": "branches/a-mispredicted-branch-costs-about-15-20-cycles",
+     "name": "A mispredicted branch costs about 15–20 cycles",
+     "description": "On current x86 and Arm cores a mispredicted branch costs about 15–20 cycles, and more if the refetch misses the µop cache. On a 4–8-wide core that wastes about 100 instruction slots. Cost per execution is miss rate × penalty, and above about 5 misses per thousand instructions mispredictions are a main cost. Check this with perf before rewriting anything."
+    },
+    {
+     "id": "branches/a-coin-flip-branch-costs-about-10-cycles",
+     "name": "A coin-flip branch costs about 10 cycles",
+     "description": "A branch decided by random data mispredicts about half the time, so it costs about 8–10 cycles per execution. That swamps a loop body of a few cycles. This is why the classic filter-and-sum loop runs about 3–6× faster on sorted input than on shuffled input. If the inner loop branches on data values, measure with realistic, shuffled data, not with sorted test data."
+    },
+    {
+     "id": "branches/predictors-learn-history-not-fresh-data",
+     "name": "Predictors learn history, not fresh data",
+     "description": "TAGE-style predictors match the current branch against hundreds to thousands of recent branch outcomes. They learn periodic patterns, correlated branches and short fixed loop counts. They cannot predict an outcome that depends on a value they have never seen, such as a hash bit, a random key comparison or a compressed bit. In review, ask where each hot branch's outcome comes from."
+    },
+    {
+     "id": "branches/branchless-selection-wins-only-on-unpredictable-branches",
+     "name": "Branchless selection wins only on unpredictable branches",
+     "description": "cmov, csel or a mask blend costs a cycle or two, but it computes both sides and adds the condition to the data-dependency chain. As a rough guide it pays when the miss rate is above about 10–20%. On a well-predicted branch it is slower, so use it for data-dependent conditions, not as a default. Compilers often decline to emit it, so check the generated assembly."
+    },
+    {
+     "id": "branches/a-predicted-branch-runs-ahead-past-cache-misses",
+     "name": "A predicted branch runs ahead past cache misses",
+     "description": "While a load misses for 100 ns, a predicted branch lets the core keep running speculatively through a 300–500-entry reorder buffer and start later loads early. Branchless code that makes the next address depend on the loaded value stops that run-ahead. A branchless binary search over an array much larger than cache can lose to the branchy one unless it prefetches both possible next elements."
+    },
+    {
+     "id": "branches/variable-length-short-loops-mispredict-on-exit",
+     "name": "Variable-length short loops mispredict on exit",
+     "description": "A loop whose trip count varies usually mispredicts once, at its exit, which costs about 15–20 cycles per loop. For short loops (strings of a few bytes, small lists, varint bytes) this exit cost can exceed the work done. Process fixed-size masked chunks, use SIMD over a padded buffer, or unroll to a known count to remove the data-dependent exit."
+    },
+    {
+     "id": "branches/indirect-branches-cost-what-their-target-sequence-costs",
+     "name": "Indirect branches cost what their target sequence costs",
+     "description": "Indirect predictors (ITTAGE-like since about Haswell) remember targets together with recent history. A call site with one target costs about the same as a direct call. A switch or virtual call whose target follows random data mispredicts like a coin flip, about 15–20 cycles each time. Group heterogeneous objects by type, or sort them, before dispatching over them in hot loops. Hand-threading interpreters gains little on modern cores."
+    },
+    {
+     "id": "branches/large-hot-code-overflows-the-branch-target-buffer",
+     "name": "Large hot code overflows the branch target buffer",
+     "description": "Branch target buffers hold a few thousand to about 10–16k entries, depending on the core. Server binaries with megabytes of hot code miss in them. Each miss causes a front-end resteer of several to about 20 cycles, even when the branch's direction was predictable. When top-down analysis shows front-end bound, use PGO or BOLT layout and keep hot paths compact. likely/unlikely hints change code layout only, not dynamic prediction."
+    },
+    {
+     "id": "branches/returns-are-predicted-only-while-calls-nest",
+     "name": "Returns are predicted only while calls nest",
+     "description": "A return stack buffer of about 16–64 entries, depending on the core, predicts returns perfectly while calls and returns pair up. Recursion deeper than that, longjmp, exceptions, hand-rolled coroutine switches and code that rewrites the return address all mispredict, at roughly a full penalty per return. Spectre retpolines deliberately defeat prediction. Do not do stack tricks in hot paths, and check which mitigations are enabled."
+    },
+    {
+     "id": "branches/merge-cheap-unpredictable-tests-into-one-branch",
+     "name": "Merge cheap unpredictable tests into one branch",
+     "description": "`a && b && c` compiles to up to three branches, and each one can mispredict for about 15–20 cycles. If the tests are cheap, side-effect-free and individually unpredictable, combining them with `&` or a bitmask gives one branch, or none. That branch is usually better predicted. Keep short-circuit evaluation when a later test is expensive, may fault, or the first test is almost always decisive."
+    }
+   ]
+  },
+  {
+   "id": "pipeline-dependencies",
+   "name": "Pipelines and dependency chains",
+   "entries": [
+    {
+     "id": "pipeline-dependencies/sustained-ipc-is-1-3-not-the-core-width",
+     "name": "Sustained IPC is 1–3, not the core width",
+     "description": "Current wide cores (Zen 4/5, Golden Cove and later, Apple M-series) rename 6–8 and retire up to about 8 µops per cycle. Typical server code still runs at 1–2 IPC, and tuned kernels at 3–5. Cache misses, mispredictions and dependency chains cause the gap. Measure IPC first to decide whether to cut instructions or stalls."
+    },
+    {
+     "id": "pipeline-dependencies/latency-bound-versus-throughput-bound-loops",
+     "name": "Latency-bound versus throughput-bound loops",
+     "description": "If each iteration needs the previous iteration's result, the loop runs at the chain's latency per iteration, for example 3–4 cycles per FP add or FMA, however few instructions it has. Independent iterations run at port throughput, for example 2 FMAs per cycle. The two bounds can differ by about 8×, so find which applies before counting instructions."
+    },
+    {
+     "id": "pipeline-dependencies/independent-accumulators-needed-latency-throughput",
+     "name": "Independent accumulators needed: latency × throughput",
+     "description": "To keep a unit busy, run about latency × per-cycle throughput independent chains. A 4-cycle FMA issued 2 per cycle needs about 8 vector accumulators. Fewer leaves throughput unused, and more only adds register pressure or spills. Compilers won't split FP sums unless allowed to reassociate, because splitting changes the rounding."
+    },
+    {
+     "id": "pipeline-dependencies/estimate-cycles-per-iteration-as-maximum-of-three-bounds",
+     "name": "Estimate cycles per iteration as maximum of three bounds",
+     "description": "A loop's steady-state cycles per iteration are roughly the largest of three numbers: the latency of the loop-carried chain; total µops divided by a sustained issue rate of about 4–6; and µops on the busiest port (shuffles or divides often use only one or two). The largest term shows what to fix. uiCA and llvm-mca do this estimate automatically."
+    },
+    {
+     "id": "pipeline-dependencies/store-to-load-forwarding-match-width-and-offset",
+     "name": "Store-to-load forwarding: match width and offset",
+     "description": "A load of recently stored data takes it from the store buffer in about 4–6 cycles, near L1 latency, and some recent cores take close to 0. If the load is wider than the store or only partly overlaps it (for example, two byte stores read back as one word), forwarding fails and costs about 10–20 cycles. Read data back at the width and offset it was written."
+    },
+    {
+     "id": "pipeline-dependencies/reorder-window-cannot-hide-a-dram-miss",
+     "name": "Reorder window cannot hide a DRAM miss",
+     "description": "The out-of-order window holds about 200–600 µops; smaller scheduler and load-queue limits often stop it first. Covering a DRAM miss of about 300 cycles at 4 IPC would need about 1200 µops of independent work, so the core stalls. Only misses issued within one window overlap, so keep independent loads close together in program order."
+    },
+    {
+     "id": "pipeline-dependencies/pointer-chasing-pays-full-latency-interleave-several-traversals",
+     "name": "Pointer chasing pays full latency; interleave several traversals",
+     "description": "In a linked list or tree walk, each load's address comes from the previous load. Each step therefore pays full load-to-use latency: about 4–5 cycles from L1, about 14 from L2, and about 80–120 ns from DRAM, with no overlap. Walking several independent traversals interleaved, such as batched lookups, keeps 8–16 misses in flight."
+    },
+    {
+     "id": "pipeline-dependencies/histogram-counters-form-a-dependency-chain-through-memory",
+     "name": "Histogram counters form a dependency chain through memory",
+     "description": "When consecutive items increment the same counter, each increment waits for the previous store to be forwarded, about 5–7 cycles. When bins differ, increments take about 1 cycle. Skewed input, such as runs of one byte value, hits this slow case. Count into 2–4 separate sub-histograms and add them together at the end."
+    },
+    {
+     "id": "pipeline-dependencies/false-dependencies-from-partial-register-writes",
+     "name": "False dependencies from partial register writes",
+     "description": "Some instructions write only part of a register, so they wait for its old value. Examples: x86 cvtsi2sd and sqrtsd merge into the upper lanes, 8/16-bit writes merge, and older Intel popcnt/lzcnt/tzcnt falsely depend on the destination. This quietly chains independent iterations together. Zeroing the destination first fixes it; the xor idiom is handled at rename and costs almost nothing."
+    },
+    {
+     "id": "pipeline-dependencies/front-end-decoded-op-cache-versus-legacy-decode",
+     "name": "Front end: decoded-µop cache versus legacy decode",
+     "description": "A hot loop served from the decoded-µop cache (a few thousand µops) or the loop buffer delivers about 6–8 µops per cycle. Legacy x86 decode gives about 4–6, fewer with long instructions, and taken branches add bubbles. Heavy unrolling or inlining can push hot code out of the cache and slow it down. Check the front-end-bound counters."
+    }
+   ]
+  },
+  {
+   "id": "simd-approach",
+   "name": "Approaching SIMD optimisation",
+   "entries": [
+    {
+     "id": "simd-approach/profile-first-amdahl-caps-the-gain",
+     "name": "Profile first; Amdahl caps the gain",
+     "description": "Making a loop that takes 30% of runtime 8× faster gives only about 1.36× overall. Vectorise only kernels that take a large share of time, roughly 20–50% or more, on realistic inputs. Record the scalar baseline in cycles per element so you can judge the result and see how close it gets to the limit."
+    },
+    {
+     "id": "simd-approach/memory-bound-loops-gain-little-from-simd",
+     "name": "Memory-bound loops gain little from SIMD",
+     "description": "A scalar loop handling one 4-byte element per cycle at 4 GHz already needs 16 GB/s, about what one core can pull from DRAM (roughly 10–30 GB/s). SIMD helps only when the data sit in L1/L2 or each byte needs a lot of arithmetic. Otherwise, block the loop for cache or shrink the data first."
+    },
+    {
+     "id": "simd-approach/fix-data-layout-before-writing-intrinsics",
+     "name": "Fix data layout before writing intrinsics",
+     "description": "Vector lanes need the same field of consecutive elements stored contiguously: structure of arrays, or AoSoA blocks of 8–16. With array-of-structs, each vector costs several shuffles or a gather, often more than the arithmetic itself, which caps the gain near 1–2×. Convert the layout once at the boundary, not inside every loop iteration."
+    },
+    {
+     "id": "simd-approach/let-the-compiler-vectorise-and-read-its-report",
+     "name": "Let the compiler vectorise, and read its report",
+     "description": "Compile with -O3 and check -fopt-info-vec-missed (GCC) or -Rpass-missed=loop-vectorize (Clang). Common blockers: possible aliasing (add restrict), early exits, opaque calls, branches on data (rewrite them as selects), and float reductions that need reassociation. Clean, branch-free scalar code often comes close to hand-written intrinsics and stays portable."
+    },
+    {
+     "id": "simd-approach/expect-a-fraction-of-the-lane-count",
+     "name": "Expect a fraction of the lane count",
+     "description": "The ideal speed-up equals the number of lanes: 8 floats per AVX2 register, 16 with AVX-512, 32–64 bytes. Real kernels usually reach 2–6× for 32-bit data and 10–30× for byte work. The limits are load/store ports (2–3 loads per cycle), shuffles, tail handling and memory bandwidth. If you get far less, suspect layout or dependency chains."
+    },
+    {
+     "id": "simd-approach/vectorise-across-the-batch-when-loops-are-short",
+     "name": "Vectorise across the batch when loops are short",
+     "description": "Fixed costs (broadcasting constants, a horizontal reduction of log2(lanes) shuffle-add steps at about 10–20 cycles, tail handling) pay off only once n exceeds roughly 4× the lane count. For 3-vectors or 4×4 matrices, give each lane its own independent problem, for example 8 points at once, rather than vectorising inside one problem."
+    },
+    {
+     "id": "simd-approach/handle-remainders-without-a-scalar-tail",
+     "name": "Handle remainders without a scalar tail",
+     "description": "A scalar epilogue runs up to lanes−1 extra iterations and dominates when n is below a few hundred. Alternatives: pad buffers to a multiple of the vector width; redo an overlapping final full vector (fine for idempotent element-wise operations, wrong for reductions); or use masked loads and stores (AVX-512, SVE). Decide on padding when you design the buffer."
+    },
+    {
+     "id": "simd-approach/wide-vectors-can-lower-the-clock",
+     "name": "Wide vectors can lower the clock",
+     "description": "On Skylake-SP-era Intel, heavy AVX-512 cut all-core clocks by roughly 10–30%, and heavy AVX2 floating point by less. Switching stalled for about 10–20 µs, and the lower clock lasted around a millisecond afterwards. Ice Lake and later, and AMD Zen 4/5, lose little. Short 512-bit bursts in scalar code can be a net loss, so benchmark the whole program."
+    },
+    {
+     "id": "simd-approach/choose-baseline-width-dispatch-wider-at-run-time",
+     "name": "Choose baseline width; dispatch wider at run time",
+     "description": "128-bit SSE2/NEON is available everywhere. AVX2 is on nearly every x86 chip since about 2015. AVX-512 is patchy on client CPUs, and Zen 4 runs it as two 256-bit halves. Ship a portable baseline and pick AVX2 or AVX-512 kernels after a CPUID check (function multiversioning, Highway) rather than building with -march=native."
+    },
+    {
+     "id": "simd-approach/narrower-element-types-multiply-the-lanes",
+     "name": "Narrower element types multiply the lanes",
+     "description": "A 256-bit register holds 8 int32, 16 int16 or 32 uint8 values, so throughput roughly doubles each time element width halves. Quantising to 16 or 8 bits, together with widening multiply-add instructions (pmaddubsw, vpdpbusd), often beats float32 by 2–4×. The cost is precision and overflow risk, so prove the value ranges explicitly before narrowing."
+    }
+   ]
+  },
+  {
+   "id": "simd-techniques",
+   "name": "SIMD techniques and their costs",
+   "entries": [
+    {
+     "id": "simd-techniques/byte-shuffles-are-16-entry-table-lookups",
+     "name": "Byte shuffles are 16-entry table lookups",
+     "description": "pshufb/vpshufb looks up 16 bytes per 128-bit lane with about 1 cycle latency, issuing 1–2 per cycle depending on the core. Do the low and high nibbles as separate lookups and AND the results. This classifies bytes, counts bits or decodes hex at roughly 10–30 bytes per cycle. Prefer it to scalar 256-entry tables. vpermb (VBMI) gives 64 entries."
+    },
+    {
+     "id": "simd-techniques/compare-plus-movemask-finds-bytes-fast",
+     "name": "Compare plus movemask finds bytes fast",
+     "description": "pcmpeqb then pmovmskb turns 16–32 bytes into a bit mask in about 3–5 cycles, because the vector-to-integer move alone costs 2–3. tzcnt then locates the first match and popcnt counts matches. Delimiter scans reach 10+ bytes per cycle with one branch per block. NEON has no movemask: use shrn #4 to build a 64-bit nibble mask."
+    },
+    {
+     "id": "simd-techniques/select-with-masks-not-per-lane-branches",
+     "name": "Select with masks, not per-lane branches",
+     "description": "A SIMD compare gives all-ones or all-zeros lanes. Select with a blend or and/andnot, about 1 cycle each (blendv was 2 uops on older Intel). Branch-free code computes both sides, so it wins when the sides are cheap or the condition is unpredictable. AVX-512 k-masks make merging and zeroing nearly free."
+    },
+    {
+     "id": "simd-techniques/gathers-cost-about-one-load-per-element",
+     "name": "Gathers cost about one load per element",
+     "description": "An 8-lane AVX2 gather has a throughput cost of roughly 5–10 cycles, against 0.5–1 cycle for a contiguous load. On Skylake to Tiger Lake, the Downfall microcode fix made gathers several times slower, and AMD before Zen 4 is also slow. Use a gather only to replace scalar loads. If indices are often consecutive, test for that and load contiguously."
+    },
+    {
+     "id": "simd-techniques/horizontal-reductions-belong-after-the-loop",
+     "name": "Horizontal reductions belong after the loop",
+     "description": "Reducing a vector to a scalar takes log2(lanes) shuffle-plus-add steps of about 3–4 cycles each, so roughly 10–20 cycles for 8 floats. haddps is no shortcut, since it is 3 uops. Keep vector accumulators through the loop and reduce once at the end, because a reduction in the inner loop serialises it. Float results change slightly with reassociation."
+    },
+    {
+     "id": "simd-techniques/saturating-arithmetic-free-clamping-in-narrow-lanes",
+     "name": "Saturating arithmetic: free clamping in narrow lanes",
+     "description": "x86 has saturating add and subtract (padds/paddus, psubs/psubus) only for 8- and 16-bit lanes. They cost the same 1 cycle as a wrapping add, so pixel and audio clamping is free. Tricks: for unsigned bytes, |a−b| = (a⊖b)|(b⊖a), and a⊖b==0 means a≤b. Narrow lanes also fit 2–4× more elements per instruction. NEON saturates at every width."
+    },
+    {
+     "id": "simd-techniques/widening-multiply-adds-for-small-integer-dot-products",
+     "name": "Widening multiply-adds for small-integer dot products",
+     "description": "pmaddubsw multiplies u8×s8 and adds pairs into s16 with saturation. pmaddwd multiplies s16×s16 and adds pairs into s32. Both have about 5 cycles latency at 1–2 per cycle. VNNI vpdpbusd accumulates four u8×s8 products into s32 in one instruction. Beware: two 255×127 products exceed s16 and saturate silently in pmaddubsw. pmuludq multiplies even lanes only."
+    },
+    {
+     "id": "simd-techniques/unaligned-loads-cost-only-when-they-split",
+     "name": "Unaligned loads cost only when they split",
+     "description": "An unaligned vector load costs the same as an aligned one unless it crosses a 64-byte cache line, which roughly halves load throughput. Crossing a 4 KiB page cost about 100 cycles on pre-Skylake Intel and a handful of cycles on newer cores. With 64-byte AVX-512 vectors, every misaligned load splits, so align hot arrays to 64 bytes. With 16-byte vectors this rarely matters."
+    },
+    {
+     "id": "simd-techniques/over-reading-is-safe-within-a-page",
+     "name": "Over-reading is safe within a page",
+     "description": "A load faults only if it touches an unmapped page, so reading past the end of a buffer is safe as long as it stays inside the same 4 KiB page. Aligned vector loads never cross a page; strlen relies on this. Handle tails with an aligned over-read, an overlapping final unaligned load or a masked load. Scalar tail loops can dominate short inputs. Sanitizers flag over-reads."
+    },
+    {
+     "id": "simd-techniques/cross-lane-shuffles-cost-more",
+     "name": "Cross-lane shuffles cost more",
+     "description": "AVX2 and AVX-512 shuffles mostly work within 128-bit lanes at 1 cycle latency. Lane-crossing shuffles (vpermd, vpermq, vperm2i128) take about 3 cycles, and Zen 1 ran them as several uops. Many Intel cores have only one shuffle port, so shuffles at 1 per cycle often bound a kernel. Count shuffles first and arrange data so it moves within lanes."
+    }
+   ]
+  },
+  {
+   "id": "memory-bandwidth",
+   "name": "Memory bandwidth and copying",
+   "entries": [
+    {
+     "id": "memory-bandwidth/one-core-streams-roughly-10-30-gb-s-from-dram",
+     "name": "One core streams roughly 10–30 GB/s from DRAM",
+     "description": "Little's law caps how fast one core can read from DRAM. About 16–48 outstanding line misses (counting L2 prefetches) × 64 B ÷ ~100 ns latency gives roughly 10–30 GB/s on servers. Some desktops and Apple chips reach more, up to ~100 GB/s. One thread cannot saturate a socket, so parallelise bandwidth-bound loops before micro-optimising them."
+    },
+    {
+     "id": "memory-bandwidth/socket-bandwidth-is-shared-a-few-cores-saturate-it",
+     "name": "Socket bandwidth is shared; a few cores saturate it",
+     "description": "Dual-channel DDR5 desktops sustain roughly 60–100 GB/s and 8–12-channel servers 250–600 GB/s, typically 70–85% of the nominal figure. Spread across all cores, that is often only 3–10 GB/s each. Streaming kernels stop scaling after a handful of desktop cores or about a third of server cores."
+    },
+    {
+     "id": "memory-bandwidth/cache-resident-copies-run-several-times-faster-than-dram",
+     "name": "Cache-resident copies run several times faster than DRAM",
+     "description": "A core can do two loads and one store of 32–64 B vectors per cycle. It copies L1-resident data at roughly 100–200 GB/s, L2 at 50–100 GB/s and L3 at 20–50 GB/s, against 10–30 GB/s from DRAM. Block multi-pass work so each chunk is reused while it still fits in L2."
+    },
+    {
+     "id": "memory-bandwidth/below-a-few-operations-per-byte-a-loop-is-bandwidth-bound",
+     "name": "Below a few operations per byte, a loop is bandwidth-bound",
+     "description": "With SIMD and FMA, a core does roughly 50–200 GFLOP/s but reads only 10–30 GB/s from DRAM. A socket's balance is around 10–50 flops per DRAM byte. Loops with fewer operations per byte are memory-bound, and SIMD or instruction tuning will not help them. Cut the bytes moved instead, with narrower types, fused passes or blocking."
+    },
+    {
+     "id": "memory-bandwidth/ordinary-stores-read-the-line-first-so-copies-triple-traffic",
+     "name": "Ordinary stores read the line first, so copies triple traffic",
+     "description": "A store to a line not in cache first reads that line for ownership and writes it back later. So memcpy causes about 3 bytes of DRAM traffic per byte copied, and memset 2. Account for this when turning copy rates into bandwidth figures and when judging whether a write-heavy loop is at the memory limit."
+    },
+    {
+     "id": "memory-bandwidth/non-temporal-stores-pay-only-for-large-unreused-output",
+     "name": "Non-temporal stores pay only for large, unreused output",
+     "description": "Streaming stores skip the read-for-ownership and leave useful cache lines alone, saving a third of the traffic in large copies and half in large fills. Use them only when the output is bigger than the last-level cache and will not be reread soon. glibc's memcpy switches to them near that size. Write whole 64-B lines and issue an sfence before publishing."
+    },
+    {
+     "id": "memory-bandwidth/every-pass-over-a-large-array-costs-size-bandwidth",
+     "name": "Every pass over a large array costs size ÷ bandwidth",
+     "description": "Each pass over an array larger than the last-level cache is a full DRAM traversal. At 10–20 GB/s per core, 1 GB takes 50–100 ms; even at socket bandwidth it takes several ms. Chains of whole-array transforms, such as NumPy temporaries, multiply this cost. Fuse the passes, or push cache-sized chunks through every stage."
+    },
+    {
+     "id": "memory-bandwidth/small-copies-are-cheap-large-out-of-cache-copies-are-not",
+     "name": "Small copies are cheap; large out-of-cache copies are not",
+     "description": "Copying a few KB that are already in cache takes tens to a few hundred nanoseconds, about one or two DRAM misses, plus roughly 10–30 cycles of call overhead. Don't contort APIs to avoid small copies. Megabyte copies cost tens to hundreds of microseconds and evict useful cache lines. Those justify views, ownership transfer or zero-copy designs."
+    },
+    {
+     "id": "memory-bandwidth/you-pay-for-whole-cache-lines-not-bytes-used",
+     "name": "You pay for whole cache lines, not bytes used",
+     "description": "DRAM transfers 64-byte lines, and adjacent-line prefetch often makes that 128. Strided or scattered reads that use one 8-byte field per line waste about 8× the bandwidth, so useful throughput drops to a few GB/s. Estimate a loop's traffic as lines touched × 64 B, not bytes consumed, and split hot fields into dense arrays."
+    },
+    {
+     "id": "memory-bandwidth/reads-stream-faster-than-writes-or-mixed-traffic",
+     "name": "Reads stream faster than writes or mixed traffic",
+     "description": "Pure read streams typically reach 80–90% of nominal DRAM bandwidth. Writes and read/write mixes lose more to bus turnaround and write-back scheduling, often reaching only 60–75%. More than about 10–16 concurrent streams per core also defeat the hardware prefetchers. Prefer kernels that read several inputs into one output over kernels that write many arrays."
+    }
+   ]
+  },
+  {
+   "id": "allocation-cost",
+   "name": "Cost of allocation",
+   "entries": [
+    {
+     "id": "allocation-cost/small-malloc-free-pair-costs-tens-of-cycles",
+     "name": "Small malloc/free pair costs tens of cycles",
+     "description": "With a thread-caching allocator (glibc tcache, tcmalloc, jemalloc, mimalloc), a small malloc and free together take roughly 20–100 cycles when that size class's per-thread free list is warm. The work is a size-class lookup plus a pointer pop and push. At thousands of calls per second, ignore it; reconsider only at millions per second."
+    },
+    {
+     "id": "allocation-cost/allocator-slow-paths-cost-hundreds-of-cycles",
+     "name": "Allocator slow paths cost hundreds of cycles",
+     "description": "When a thread cache is empty or overfull, the allocator refills or drains through a shared central heap using atomics or locks. That costs hundreds to thousands of cycles, and more under contention. Freeing on a different thread from the one that allocated, as in producer–consumer queues, keeps one cache overflowing and the other empty, so this path is hit often. Free where you allocated, or send buffers back for reuse."
+    },
+    {
+     "id": "allocation-cost/large-allocations-pay-syscalls-and-page-faults",
+     "name": "Large allocations pay syscalls and page faults",
+     "description": "Above a threshold (128 KiB by default in glibc, adjusted upward at run time), malloc uses mmap and free uses munmap. Each is a syscall of about a microsecond. After that, every 4 KiB page faults on first touch, costing roughly 0.1–1 µs, and unmapping adds TLB shootdowns. Allocating a fresh multi-megabyte buffer per request is expensive; keep one and reuse it."
+    },
+    {
+     "id": "allocation-cost/fresh-pages-are-zeroed-first-touch-is-slow",
+     "name": "Fresh pages are zeroed: first touch is slow",
+     "description": "The kernel zeroes every new page, so first touch of fresh memory, fault cost included, runs at a few GB/s. Rewriting memory you already own runs at 10+ GB/s. calloc on a large block relies on this zeroing and costs no more than malloc, while malloc plus memset writes the memory twice. Don't value-initialise buffers you will overwrite anyway."
+    },
+    {
+     "id": "allocation-cost/huge-pages-cut-faults-512-fold-but-stall",
+     "name": "Huge pages cut faults 512-fold but stall",
+     "description": "A 2 MiB transparent huge page replaces 512 page faults with one, so filling a large heap gets much faster. The catch is that each fault zeroes 2 MiB at once, roughly 50–200 µs, and compaction can stall for longer. In latency-critical services, pre-fault memory at startup (MAP_POPULATE or touching it) so requests never pay this cost."
+    },
+    {
+     "id": "allocation-cost/small-objects-cost-more-bytes-than-requested",
+     "name": "Small objects cost more bytes than requested",
+     "description": "Allocators round each request up to a size class. On 64-bit systems the minimum is 16 bytes and classes are about 12–25% apart. glibc also adds an 8-byte header, so malloc(16) uses 32 bytes. A million 16-byte list nodes therefore take about 32 MB under glibc. Store many tiny objects in arrays or pools and refer to them by index."
+    },
+    {
+     "id": "allocation-cost/long-running-heaps-grow-beyond-live-data",
+     "name": "Long-running heaps grow beyond live data",
+     "description": "When objects have mixed sizes and lifetimes, they leave free holes the allocator cannot give back to the OS. glibc with many per-thread arenas can reach a resident size of 1.5–3× the live heap after days of running. Compare RSS with live bytes. Switching to jemalloc, tcmalloc or mimalloc, or setting MALLOC_ARENA_MAX, often recovers tens of percent."
+    },
+    {
+     "id": "allocation-cost/arena-bump-allocation-costs-a-few-cycles",
+     "name": "Arena bump allocation costs a few cycles",
+     "description": "An arena allocates by adding to a pointer and checking a limit, which takes a few cycles. It frees everything at once by resetting the pointer. Objects sit next to each other in allocation order, which helps the cache and prefetcher. Use an arena when many objects share one lifetime, such as a request, a parse or a compiler pass. Individual destructors do not run."
+    },
+    {
+     "id": "allocation-cost/hoist-allocations-out-of-hot-loops",
+     "name": "Hoist allocations out of hot loops",
+     "description": "At about 50 cycles per pair, ten million allocations per second use about a sixth of a 3 GHz core, before counting cache misses on scattered new blocks. Reuse buffers across iterations (clear() keeps capacity), and use stack or small-buffer storage for bounded sizes. Watch for hidden allocations in string concatenation, temporaries, closures and boxed values."
+    },
+    {
+     "id": "allocation-cost/reserve-capacity-when-the-final-size-is-known",
+     "name": "Reserve capacity when the final size is known",
+     "description": "Growing capacity by 1.5–2× each time keeps push_back amortised constant. But every reallocation copies all elements, so total copying comes to 1–2× the final size. At the moment of copying, the old and new buffers coexist, which can mean up to 3× the data in memory. If the count is known or cheap to bound, reserve once."
+    }
+   ]
+  },
+  {
+   "id": "data-layout",
+   "name": "Data layout",
+   "entries": [
+    {
+     "id": "data-layout/count-cache-lines-touched-not-fields-used",
+     "name": "Count cache lines touched, not fields used",
+     "description": "A scan costs about the number of 64-byte lines it touches, at roughly 10–30 GB/s per core from DRAM (depends on the machine). Reading one 4-byte field from 64-byte records wastes 15/16 of that bandwidth. Estimate a loop as lines touched divided by bandwidth, and shrink or split records before tuning the arithmetic."
+    },
+    {
+     "id": "data-layout/structure-of-arrays-versus-array-of-structures",
+     "name": "Structure of arrays versus array of structures",
+     "description": "Structure of arrays wins when hot loops read a few fields across many elements: each field streams contiguously, every fetched byte is used, and loads vectorise without gathers. Array of structures wins when a random access uses most of one record: one miss, not one per field. Choose by the hot loops' access pattern."
+    },
+    {
+     "id": "data-layout/split-hot-fields-from-cold-fields",
+     "name": "Split hot fields from cold fields",
+     "description": "Move rarely read fields, such as names, debug data and error state, into a parallel array or side table. Cutting a 200-byte record to a 32-byte hot part fits about six times as many elements per line and per cache level. This pays off when hot loops visit many elements and the cold fields are seldom read."
+    },
+    {
+     "id": "data-layout/pointer-chasing-costs-a-full-miss-per-hop",
+     "name": "Pointer chasing costs a full miss per hop",
+     "description": "Each hop through a linked list or node-based tree is a dependent load: about 4–5 cycles from L1, but around 100 ns (hundreds of cycles) on a DRAM miss, and the prefetcher can't run ahead. Once data falls out of cache, list traversal is typically 10–100× slower than an array scan. Prefer contiguous arrays."
+    },
+    {
+     "id": "data-layout/32-bit-indices-instead-of-64-bit-pointers",
+     "name": "32-bit indices instead of 64-bit pointers",
+     "description": "Swapping 64-bit pointers for 32-bit indices into an array halves every link field, often shrinking nodes by a quarter to a half. Indices also survive reallocation and serialisation. The limit is about 4 billion elements, or 65,536 with 16 bits. Base-plus-index addressing is essentially free on x86 and ARM. Use them for graphs, trees and handles."
+    },
+    {
+     "id": "data-layout/order-fields-to-remove-padding",
+     "name": "Order fields to remove padding",
+     "description": "Each field is aligned to its own alignment, and the struct size is rounded up to the largest alignment. So {char, double, char} takes 24 bytes, but {double, char, char} takes 16. Sort fields by decreasing alignment, group bools and small enums together, and pin the size with static_assert(sizeof) so any growth shows up in review."
+    },
+    {
+     "id": "data-layout/avoid-records-that-straddle-cache-lines",
+     "name": "Avoid records that straddle cache lines",
+     "description": "The 64-byte line is the unit of transfer. When records of awkward sizes such as 48 or 80 bytes are packed into an array, many of them straddle two lines, so a random access costs two misses instead of one. For random access, size records to a divisor or multiple of 64 and align the array. For sequential scans, tight packing wins."
+    },
+    {
+     "id": "data-layout/use-the-narrowest-type-the-range-allows",
+     "name": "Use the narrowest type the range allows",
+     "description": "Pick uint8 or uint16 over int, bits over bools, and float over double where precision permits. A bitset is 8× smaller than an array of bools, so 8× more fits in each cache level, and a shift-and-mask costs about a cycle, far less than a miss once data exceeds L2. Data that already fits in cache and is compute-bound gains little."
+    },
+    {
+     "id": "data-layout/flat-hash-tables-beat-node-based-ones",
+     "name": "Flat hash tables beat node-based ones",
+     "description": "Node-based hash tables, such as std::unordered_map and other chaining tables, pay for a bucket load plus at least one dependent miss on a node: often 2–3 misses per lookup in large tables. Open addressing with keys stored inline, or a metadata-byte array (Swiss tables), usually resolves in about one miss and is often 2–3× faster. Store large values out of line."
+    },
+    {
+     "id": "data-layout/wide-nodes-for-large-search-structures",
+     "name": "Wide nodes for large search structures",
+     "description": "Binary search or a binary tree over a million keys takes about 20 levels, and most of them miss in cache beyond the top few. A B-tree with nodes of 64 bytes or more, holding 8–16 keys, needs roughly 5–7 levels. An Eytzinger (breadth-first) layout lets binary search prefetch the next levels. For large lookups, size nodes to cache lines, not to two children."
+    }
+   ]
+  },
+  {
+   "id": "call-abstraction",
+   "name": "Calls and abstraction",
+   "entries": [
+    {
+     "id": "call-abstraction/a-direct-call-costs-a-few-cycles",
+     "name": "A direct call costs a few cycles",
+     "description": "A predicted direct call and its return cost a few cycles, because the return stack buffer predicts the ret. More of the cost comes from the ABI: caller-saved registers get spilled, and arguments beyond six registers (four on Windows) or structs over 16 bytes go through memory. This matters only for hot callees whose body runs in under about 20 cycles."
+    },
+    {
+     "id": "call-abstraction/indirect-calls-are-cheap-until-mispredicted",
+     "name": "Indirect calls are cheap until mispredicted",
+     "description": "A predicted indirect or virtual call costs about as much as a direct call, plus the object and vtable loads: a few cycles if they hit L1. A mispredicted one costs 15 to 25 cycles, like any branch. A call site that sees one or two types is cheap. A site that rotates through many types on successive calls is not."
+    },
+    {
+     "id": "call-abstraction/inlining-s-value-is-optimisation-not-saved-calls",
+     "name": "Inlining's value is optimisation, not saved calls",
+     "description": "Inlining saves only the few cycles of the call. The real gain is that the caller sees the body, so constants propagate, aliasing is resolved and loops vectorise. That is why std::sort beats qsort by roughly 2 to 3 times on integers. Keep small hot functions visible to the compiler through headers, templates or LTO."
+    },
+    {
+     "id": "call-abstraction/throwing-an-exception-costs-microseconds",
+     "name": "Throwing an exception costs microseconds",
+     "description": "Table-based exceptions add almost nothing to the path that does not throw. A throw costs roughly 1 to 10 µs (thousands to tens of thousands of cycles), and the cost grows with the number of frames unwound. Use exceptions for rare failures. If a hot call fails more than about 0.1% of the time, return an error value instead."
+    },
+    {
+     "id": "call-abstraction/type-erased-callables-block-inlining-and-may-allocate",
+     "name": "Type-erased callables block inlining and may allocate",
+     "description": "std::function, Box<dyn Fn> and similar wrappers turn every call into an indirect call that cannot be inlined. If the captures exceed the small buffer, often 16 to 32 bytes, constructing the wrapper costs a heap allocation of tens of nanoseconds. In hot paths, take the callable as a template or generic parameter, or as a non-owning function_ref."
+    },
+    {
+     "id": "call-abstraction/bounds-checks-are-cheap-unless-they-block-vectorisation",
+     "name": "Bounds checks are cheap unless they block vectorisation",
+     "description": "A bounds check is a compare and a branch that is never taken: usually under a cycle, and a few percent of total time. The real cost comes when the check prevents vectorisation or hoisting, because the failure must happen at the exact index. Keep the checks. Iterate over slices, or assert the length once before the loop, so the compiler can remove them."
+    },
+    {
+     "id": "call-abstraction/move-dynamic-dispatch-out-of-inner-loops",
+     "name": "Move dynamic dispatch out of inner loops",
+     "description": "A virtual call per element limits a loop to about one element every several cycles and rules out SIMD. A vectorised loop can do 0.1 to 1 cycle per element, so the gap is about 10 times. Dispatch once per batch instead, for example with a virtual process(span) method, or group objects by type so each indirect call covers hundreds of elements."
+    },
+    {
+     "id": "call-abstraction/retpolines-make-every-indirect-branch-expensive",
+     "name": "Retpolines make every indirect branch expensive",
+     "description": "Under Spectre mitigations such as retpolines, which are common in kernels and some hardened builds, every indirect call or jump is deliberately mispredicted. Each costs about 20 to 40 cycles instead of about 1, and compilers also stop emitting jump tables. Check the build flags before trusting a benchmark. In such code, prefer direct calls, if-chains or branch-free code."
+    },
+    {
+     "id": "call-abstraction/help-the-compiler-devirtualise",
+     "name": "Help the compiler devirtualise",
+     "description": "A compiler turns a virtual call into a direct, inlinable one only when it can prove the type: a final or sealed class, an object constructed locally, or whole-program analysis under LTO. PGO and JITs add a guarded fast path that compares the type and then calls directly. Mark leaf classes final and try PGO before rewriting class hierarchies by hand."
+    },
+    {
+     "id": "call-abstraction/shared-library-calls-go-through-the-plt",
+     "name": "Shared-library calls go through the PLT",
+     "description": "Calls into a shared library, or to interposable symbols in -fPIC code, go through the PLT. That adds a GOT load and an indirect jump, costing about one to a few cycles when predicted, and it also prevents inlining. For small functions called often, use -fvisibility=hidden, -fno-semantic-interposition, LTO or static linking."
+    }
+   ]
+  },
+  {
+   "id": "system-calls",
+   "name": "System calls and the kernel",
+   "entries": [
+    {
+     "id": "system-calls/a-system-call-costs-a-fraction-of-a-microsecond",
+     "name": "A system call costs a fraction of a microsecond",
+     "description": "A trivial system call (getpid, an empty read) costs about 100 ns, a few hundred cycles. Spectre and Meltdown mitigations such as KPTI and IBRS can raise it to 0.5–1 µs, depending on CPU and kernel. Size each call's work so it dwarfs this, and count system calls per request in review."
+    },
+    {
+     "id": "system-calls/reading-the-clock-should-not-enter-the-kernel",
+     "name": "Reading the clock should not enter the kernel",
+     "description": "clock_gettime and gettimeofday go through the vDSO in user space and cost about 20–50 ns when the clocksource is the TSC. If the clocksource is HPET, ACPI PM or an unstable TSC in a VM, they fall back to a real system call costing 0.5–2 µs. Before timestamping every event, check /sys/devices/system/clocksource."
+    },
+    {
+     "id": "system-calls/a-context-switch-costs-microseconds-plus-cache-damage",
+     "name": "A context switch costs microseconds plus cache damage",
+     "description": "A switch between threads or processes costs about 1–5 µs directly: scheduler, register state and, across processes, an address-space change. Refilling caches and the TLB afterwards can cost tens of µs more. One wake-up-and-hand-off per request caps a core at roughly 100k–500k requests/s. Batch work across threads, or keep it on one thread."
+    },
+    {
+     "id": "system-calls/page-faults-minor-is-a-microsecond-major-is-the-device",
+     "name": "Page faults: minor is a microsecond, major is the device",
+     "description": "A minor fault (first touch, copy-on-write) costs about 0.5–2 µs for a 4 KiB page, most of it trap overhead plus zeroing or copying. So first-touching fresh memory runs at only a few GB/s. A major fault waits on storage: roughly 50–100 µs on NVMe, about 10 ms on disk. For latency-critical paths, prefault with MAP_POPULATE or mlock, or use huge pages."
+    },
+    {
+     "id": "system-calls/signals-are-slow-rare-event-notification",
+     "name": "Signals are slow, rare-event notification",
+     "description": "Delivering and returning from a signal handler costs about 1–5 µs. The kernel builds a stack frame, saves the full FPU and vector state (several KiB with AVX-512), and needs sigreturn afterwards. Handlers also restrict you to async-signal-safe code. For high-rate notification between threads or processes use eventfd, a pipe, or signalfd inside the event loop."
+    },
+    {
+     "id": "system-calls/use-buffers-big-enough-to-amortise-each-call",
+     "name": "Use buffers big enough to amortise each call",
+     "description": "With about 0.5 µs per call, 4 KiB reads from the page cache spend a sizeable fraction of their time on entry and exit. Buffers of 64 KiB–1 MiB push overhead below a few percent and reach copy speed, around 5–10 GB/s per core. Never issue a read or write system call per record, line or byte; buffer in user space."
+    },
+    {
+     "id": "system-calls/vectored-and-multi-message-calls-collapse-many-syscalls",
+     "name": "Vectored and multi-message calls collapse many syscalls",
+     "description": "writev and readv take up to 1024 iovecs (IOV_MAX), so a header and a body can go out in one call without being copied together. sendmmsg and recvmmsg batch UDP datagrams, saving about 0.5–1 µs of kernel entry per packet, which matters above roughly 100k packets/s. Prefer them over loops of small write or send calls."
+    },
+    {
+     "id": "system-calls/io-uring-amortises-the-syscall-over-the-queue",
+     "name": "io_uring amortises the syscall over the queue",
+     "description": "With epoll, each operation needs a readiness wait plus a read or write: at least two system calls. io_uring submits and reaps many operations per io_uring_enter, or none at all with SQPOLL. This takes one core into the millions of NVMe IOPS. Choose it when per-operation work is microseconds and the kernel crossing dominates; elsewhere epoll is simpler."
+    },
+    {
+     "id": "system-calls/mmap-is-not-automatically-faster-than-read",
+     "name": "mmap is not automatically faster than read",
+     "description": "mmap saves the copy, about 0.1 ms per MB, but it pays a page fault per 4 KiB page or per fault-around batch, TLB misses, and TLB shootdowns costing microseconds on munmap. For a single sequential pass, read() into a reused 128 KiB buffer usually matches or beats it. mmap wins for repeated random access, sharing between processes, and files that stay cached."
+    },
+    {
+     "id": "system-calls/threads-cost-tens-of-s-processes-hundreds",
+     "name": "Threads cost tens of µs, processes hundreds",
+     "description": "Creating and joining a thread costs about 10–50 µs. fork+exec costs about 0.3–1 ms or more, and fork alone grows with the parent's mapped memory, roughly 10 ms or more per GB because its page tables must be copied. Use a thread pool when a task is under about 1 ms, and use posix_spawn or vfork instead of fork from a large process."
+    }
+   ]
+  },
+  {
+   "id": "synchronisation",
+   "name": "Synchronisation costs",
+   "entries": [
+    {
+     "id": "synchronisation/uncontended-mutex-costs-tens-of-cycles",
+     "name": "Uncontended mutex costs tens of cycles",
+     "description": "An uncontended lock–unlock pair costs about 20–50 cycles (10–25 ns). Acquiring is one atomic read-modify-write and releasing is a store or another RMW, with no system call. Most of the cost is the locked instruction draining the store buffer. Around a microsecond of work such a lock is noise, so lock-free rewrites of uncontended code gain nothing."
+    },
+    {
+     "id": "synchronisation/atomic-rmw-is-costly-acquire-release-often-free",
+     "name": "Atomic RMW is costly, acquire/release often free",
+     "description": "On x86 a locked RMW (fetch_add, CAS, exchange) costs about 15–30 cycles even when the line is already in L1, because the store buffer must drain first. A seq_cst store compiles to xchg and costs about the same. Acquire loads and release stores are plain moves. Count RMWs and seq_cst stores per operation, and use acquire/release where correctness allows."
+    },
+    {
+     "id": "synchronisation/cache-line-transfer-caps-any-shared-hot-variable",
+     "name": "Cache-line transfer caps any shared hot variable",
+     "description": "Moving a modified cache line to another core takes about 40–100 ns within a socket and 100–300 ns across sockets, depending on mesh size and snoop path. One shared atomic counter therefore tops out at roughly 5–30 million updates per second, however many threads use it. Shard counters per thread and sum them when reading."
+    },
+    {
+     "id": "synchronisation/false-sharing-turns-independent-writes-into-contention",
+     "name": "False sharing turns independent writes into contention",
+     "description": "Independent variables written by different threads but sharing a 64-byte line behave like one contended variable. Every write pulls the line across, costing 40–100+ ns instead of about 1 ns, a 10–100× slowdown. Intel's adjacent-line prefetcher pairs lines, so pad per-thread hot data to 128 bytes. Check arrays of per-thread structs and counters especially."
+    },
+    {
+     "id": "synchronisation/sleeping-handoff-costs-microseconds-not-nanoseconds",
+     "name": "Sleeping handoff costs microseconds, not nanoseconds",
+     "description": "When a mutex holder must wake a sleeping waiter, the futex wake, context switch and scheduler latency cost about 2–10 µs per handoff. It can be tens of µs if the core was in a deep idle state. Throughput collapses to about 100k–1M acquisitions per second. Shrink critical sections, move work out of them, and batch items per acquisition."
+    },
+    {
+     "id": "synchronisation/spin-briefly-and-never-when-oversubscribed",
+     "name": "Spin briefly, and never when oversubscribed",
+     "description": "Spin only when the expected wait is shorter than a sleep–wake cycle, a few microseconds. Good mutexes spin briefly, then futex-wait. Pure spinlocks fail badly when threads outnumber cores: if the holder is preempted, spinners burn whole millisecond timeslices. Spin on a plain load with pause (test-and-test-and-set), not on repeated CAS."
+    },
+    {
+     "id": "synchronisation/reader-writer-locks-do-not-scale-short-reads",
+     "name": "Reader-writer locks do not scale short reads",
+     "description": "A reader-writer lock still makes every reader do an atomic RMW on one shared count. Readers bounce that line (40–100 ns each), so with critical sections under about a microsecond it scales no better than a mutex. For read-mostly data, use RCU, seqlocks, per-CPU reader counts, or an immutable snapshot behind an atomically swapped pointer."
+    },
+    {
+     "id": "synchronisation/prefer-fetch-add-over-contended-cas-loops",
+     "name": "Prefer fetch_add over contended CAS loops",
+     "description": "Under contention a compare-and-swap retry loop wastes work. Each failed attempt costs a line transfer (40–100 ns) plus a retry, so throughput falls as threads are added. A fetch_add or exchange always succeeds with one transfer. Use the single-instruction atomic when the update fits it, and add backoff or sharding where CAS loops are hot."
+    },
+    {
+     "id": "synchronisation/fair-locks-trade-throughput-for-no-starvation",
+     "name": "Fair locks trade throughput for no starvation",
+     "description": "Strictly fair locks (FIFO, ticket or direct handoff) give ownership to the next waiter even if it is asleep or preempted, paying microseconds per acquisition. Barging locks let the running thread take a hot lock again, and under contention they can deliver 10× or more throughput. Choose fairness only where starvation is a real risk."
+    },
+    {
+     "id": "synchronisation/shared-reference-counts-are-hidden-contended-atomics",
+     "name": "Shared reference counts are hidden contended atomics",
+     "description": "Atomic reference counts (shared_ptr, Arc) make every copy and drop an RMW on the object's cache line. When many threads copy the same pointer, each copy or drop costs a 40–100 ns line transfer, and throughput serialises like a hot counter. In hot paths, pass by reference or borrow, and keep one long-lived reference per thread."
+    }
+   ]
+  },
+  {
+   "id": "parallel-scaling",
+   "name": "Parallel scaling",
+   "entries": [
+    {
+     "id": "parallel-scaling/amdahl-s-law-sets-the-ceiling",
+     "name": "Amdahl's law sets the ceiling",
+     "description": "Speedup on N cores is at most 1/(s + (1−s)/N) for serial fraction s. With 5% serial work, 16 cores give about 9×, and no core count gets past 20×. With 1% serial work the cap is 100×. Before adding threads, profile the serial part (setup, I/O, merging, allocation under a lock): it sets the ceiling."
+    },
+    {
+     "id": "parallel-scaling/memory-bandwidth-saturates-after-a-few-cores",
+     "name": "Memory bandwidth saturates after a few cores",
+     "description": "One core streams roughly 10–30 GB/s from DRAM, limited by how many cache misses it can have outstanding. A desktop socket gives about 60–100 GB/s and a server socket about 200–500 GB/s. Streaming loops therefore stop scaling after 2–4 cores on a desktop and about 8–20 on a server. Bandwidth-bound loops need fewer bytes moved, not more threads."
+    },
+    {
+     "id": "parallel-scaling/threads-divide-the-shared-last-level-cache",
+     "name": "Threads divide the shared last-level cache",
+     "description": "L3 is shared, typically 1.5–4 MB per core. A working set that fits in L3 with one thread spills to DRAM when N threads each bring their own copy, and per-thread speed can drop several-fold. Partition the data so per-thread working sets together fit the shared cache, and share read-only tables instead of copying them."
+    },
+    {
+     "id": "parallel-scaling/smt-adds-0-30-not-a-core",
+     "name": "SMT adds 0–30%, not a core",
+     "description": "A second hardware thread typically adds 0–30% throughput to a core. It helps most for branchy, cache-missing, latency-bound code. It adds about nothing, or loses, on dense SIMD or bandwidth-bound loops, because the two threads share execution ports and L1/L2. Size compute pools to physical cores, and benchmark before counting logical CPUs as cores."
+    },
+    {
+     "id": "parallel-scaling/task-granularity-against-scheduling-overhead",
+     "name": "Task granularity against scheduling overhead",
+     "description": "Queueing a task in a pool costs about 0.1–1 µs. Waking a sleeping worker through the kernel costs about 5–50 µs, and creating a thread about 10–50 µs. Keep tasks at or above about 10–100 µs so overhead stays at a few percent, and leave jobs smaller than about 50–100 µs in total serial. Chunk loops; never spawn one task per element."
+    },
+    {
+     "id": "parallel-scaling/the-slowest-worker-sets-the-time",
+     "name": "The slowest worker sets the time",
+     "description": "A parallel phase ends when its slowest worker finishes, so efficiency is mean work divided by maximum work. Equal static splits of uneven work easily lose 20–50%; causes include variable-length rows, skewed keys and cores slowed by interrupts. Split into roughly 4–10 times more chunks than workers and hand them out dynamically, largest first if sizes are known."
+    },
+    {
+     "id": "parallel-scaling/all-core-clocks-are-lower-than-single-core",
+     "name": "All-core clocks are lower than single-core",
+     "description": "The all-core clock is often 10–30% below single-core boost. The gap is larger on thermally limited laptops and, on some chips, with wide-vector code. Perfectly parallel code on 16 cores may therefore show 11–14×, not 16×. Compare against a single-thread baseline at its real clock before blaming the code for the gap."
+    },
+    {
+     "id": "parallel-scaling/oversubscription-makes-more-threads-slower",
+     "name": "Oversubscription makes more threads slower",
+     "description": "Running more threads than cores costs a context switch of about 2–10 µs plus cache refill per time slice. It also stalls everyone when a preempted thread holds a lock or is late to a barrier. Nested pools, such as BLAS or OpenMP inside your own pool, multiply thread counts. Use one process-wide pool sized to the cores and set inner libraries to one thread."
+    },
+    {
+     "id": "parallel-scaling/parallelise-across-independent-jobs-first",
+     "name": "Parallelise across independent jobs first",
+     "description": "Running independent requests, files or batch items concurrently scales nearly linearly up to the bandwidth limit. Parallelising inside one item runs into Amdahl, granularity and imbalance. When there are at least as many independent jobs as cores, run one thread per job. Keep parallelism inside a job for latency targets or when there are fewer jobs than cores."
+    },
+    {
+     "id": "parallel-scaling/bigger-problems-scale-better-gustafson",
+     "name": "Bigger problems scale better (Gustafson)",
+     "description": "If the serial part stays fixed while work grows with cores, speedup ≈ s + (1−s)·N: 5% serial on 64 cores gives ~61× on scaled work but only ~15× on a fixed job. This assumes serial time and memory traffic per core do not grow with size. Ask whether users need the same job faster or bigger jobs, and benchmark that."
+    }
+   ]
+  },
+  {
+   "id": "storage-throughput",
+   "name": "Storage: streaming against random access",
+   "entries": [
+    {
+     "id": "storage-throughput/spinning-disk-seeks-cost-milliseconds",
+     "name": "Spinning disk: seeks cost milliseconds",
+     "description": "A hard disk streams 100–250 MB/s but serves only 100–200 random IOPS, because each seek plus half a rotation takes 4–10 ms. Random 4 KB reads therefore get under 1 MB/s, a gap of 100–1000×. On HDDs, design for sequential scans, sorted batches and append-only logs, never pointer-chasing across the platter."
+    },
+    {
+     "id": "storage-throughput/flash-nvme-versus-sata-ceilings",
+     "name": "Flash: NVMe versus SATA ceilings",
+     "description": "A SATA SSD tops out near 550 MB/s and about 100k IOPS: the 6 Gb/s link and AHCI's single 32-deep queue limit it. An NVMe drive reaches 3–7 GB/s on PCIe 4 and up to ~14 GB/s on PCIe 5, with 0.5–1.5M random-read IOPS. Check which interface the deployment actually has before sizing anything."
+    },
+    {
+     "id": "storage-throughput/queue-depth-sets-flash-throughput",
+     "name": "Queue depth sets flash throughput",
+     "description": "A random flash read takes about 50–100 µs. By Little's law, IOPS = outstanding requests ÷ latency, so one synchronous thread gets only 10–20k IOPS. Reaching the drive's 500k+ needs 32–256 requests in flight. For random-I/O-heavy code, use io_uring, async I/O or many threads rather than a blocking read loop."
+    },
+    {
+     "id": "storage-throughput/request-size-amortise-the-per-i-o-cost",
+     "name": "Request size: amortise the per-I/O cost",
+     "description": "Throughput reaches sequential speed only when the time spent transferring outweighs the time spent positioning. On an HDD the break-even is seek × bandwidth ≈ 8 ms × 200 MB/s ≈ 1–2 MB. On NVMe, requests of 64–256 KB come close to full bandwidth, while 4 KB requests are capped by IOPS. Pick chunk, page and extent sizes to match."
+    },
+    {
+     "id": "storage-throughput/fsync-costs-depend-on-power-loss-protection",
+     "name": "fsync costs depend on power-loss protection",
+     "description": "A durable flush costs about 5–10 ms on an HDD and 0.5–5 ms on a consumer SSD that must empty its volatile cache. An enterprise drive with capacitor-backed power-loss protection needs only 10–100 µs. Per-transaction fsync therefore caps commits at hundreds to thousands per second. Use group commit, and benchmark on the production hardware."
+    },
+    {
+     "id": "storage-throughput/page-cache-hits-are-memory-copies",
+     "name": "Page cache hits are memory copies",
+     "description": "A read that hits the page cache costs a system call (about 1 µs) plus a memcpy at roughly 5–10 GB/s per core, with no device access at all. Benchmarks that reread a file measure RAM, not the disk. Drop caches or use O_DIRECT for cold numbers, and size working sets against free RAM."
+    },
+    {
+     "id": "storage-throughput/read-ahead-helps-scans-hurts-random-access",
+     "name": "Read-ahead helps scans, hurts random access",
+     "description": "Linux read-ahead starts with a small window and grows it on sequential access, up to a default maximum of 128 KB per file (read_ahead_kb), which makes streaming fast. For random access, especially page faults through mmap, its read-around fetches pages that are never used, wasting bandwidth and cache. Declare the pattern with posix_fadvise or madvise (SEQUENTIAL or RANDOM), or tune the read_ahead_kb setting for the device."
+    },
+    {
+     "id": "storage-throughput/flash-write-amplification-from-small-random-writes",
+     "name": "Flash write amplification from small random writes",
+     "description": "Flash writes 4–16 KB pages but erases blocks of several MB, so the drive must garbage-collect around scattered overwrites. On a nearly full drive, random small writes reach 2–10× amplification, which cuts throughput and endurance. Writes that do not cover whole 4 KB blocks add read-modify-write on top. Prefer append-only, log-structured, aligned writes, and leave free space."
+    },
+    {
+     "id": "storage-throughput/ssd-write-cliff-after-the-slc-cache",
+     "name": "SSD write cliff after the SLC cache",
+     "description": "Consumer TLC and QLC drives absorb writes into an SLC cache of a few to tens of GB at their rated speed. Once it fills, sustained writes drop to roughly 0.5–2 GB/s, and QLC can fall below 200 MB/s. Benchmark writes for longer than the cache lasts, and do not size bulk ingest from the datasheet's peak figure."
+    },
+    {
+     "id": "storage-throughput/cloud-block-volumes-are-network-storage",
+     "name": "Cloud block volumes are network storage",
+     "description": "Network-attached cloud volumes such as EBS or Persistent Disk add about 0.5–2 ms per I/O, and throughput and IOPS are capped by what is provisioned, often a few thousand IOPS and 125–1000 MB/s. That is far below a local NVMe drive. Count IOPS against the quota, keep queue depth high, and use local instance SSDs for scratch data."
+    }
+   ]
+  },
+  {
+   "id": "network-latency",
+   "name": "Networks",
+   "entries": [
+    {
+     "id": "network-latency/count-round-trips-not-bytes",
+     "name": "Count round trips, not bytes",
+     "description": "Transfer time ≈ n·RTT + size/bandwidth. The crossover size is bandwidth × RTT: ~250 KB at 10 Gb/s and 200 µs, megabytes across a continent. Messages smaller than that are latency-bound, so 100 dependent remote calls cost 100 RTTs. Batch them, pipeline them, or move the computation to the data instead of looping over RPCs."
+    },
+    {
+     "id": "network-latency/bandwidth-delay-product-limits-one-flow",
+     "name": "Bandwidth-delay product limits one flow",
+     "description": "A TCP flow moves at most window ÷ RTT. Filling 10 Gb/s at 100 ms RTT needs ~125 MB in flight, while a 64 KB window on that path gives ~5 Mb/s. On long, fast paths the limit comes from socket buffers, congestion control and loss, not the link. Size buffers to bandwidth × RTT, or use parallel streams."
+    },
+    {
+     "id": "network-latency/connection-and-tls-set-up-cost",
+     "name": "Connection and TLS set-up cost",
+     "description": "Before the first request byte, a fresh HTTPS connection costs 1 RTT for TCP plus 1 RTT for TLS 1.3 (2 for TLS 1.2), and more if DNS isn't cached. Across a continent that is 100+ ms. The server's key operation takes tens of µs (ECDSA) to ~1 ms (RSA-2048). Pool connections, keep them alive, and use resumption or 0-RTT."
+    },
+    {
+     "id": "network-latency/slow-start-throttles-short-transfers",
+     "name": "Slow start throttles short transfers",
+     "description": "A new or long-idle TCP connection starts with about 10 segments (~14 KB) in flight and roughly doubles each RTT. So 1 MB takes ~6 RTTs, and short transfers never reach link rate. Reuse warm connections, keep critical first responses under ~14 KB, and disable slow-start-after-idle on long-lived server connections."
+    },
+    {
+     "id": "network-latency/packets-and-system-calls-per-request",
+     "name": "Packets and system calls per request",
+     "description": "Without offloads, kernel TCP costs about 1–5 µs of CPU per send or receive call and around a microsecond per packet. One core therefore handles roughly a million small packets per second, but 100 Gb/s at a 1500-byte MTU is ~8 M packets/s. Count packets and calls per request. Use GSO/GRO, larger writes, sendmmsg/io_uring batching, or kernel bypass."
+    },
+    {
+     "id": "network-latency/nagle-plus-delayed-ack-stall",
+     "name": "Nagle plus delayed ACK stall",
+     "description": "A write-write-read pattern on TCP can stall ~40 ms on Linux and up to 200 ms on other systems. Nagle holds back the second small segment until the first is ACKed, and the receiver delays that ACK. Latency spikes at exactly these values give it away. Send each request in one write, or set TCP_NODELAY for request–response protocols."
+    },
+    {
+     "id": "network-latency/head-of-line-blocking-in-tcp",
+     "name": "Head-of-line blocking in TCP",
+     "description": "TCP delivers bytes strictly in order. One lost segment stalls every stream multiplexed on the connection for at least an RTT, and longer if a timeout fires. At 1–2% loss, HTTP/2 on one connection can lose to several HTTP/1.1 connections. On lossy mobile links, prefer QUIC/HTTP/3, which stalls only the affected stream, or separate connections."
+    },
+    {
+     "id": "network-latency/fan-out-turns-tails-into-medians",
+     "name": "Fan-out turns tails into medians",
+     "description": "If each backend exceeds its p99 one time in a hundred, a request waiting on 100 of them hits a slow one ~63% of the time (1 − 0.99¹⁰⁰). The more you fan out, the closer the tail gets to the median. Measure p99 and p99.9, not means. Limit fan-out, send hedged requests after the p95, and cancel the losers."
+    },
+    {
+     "id": "network-latency/retransmission-timeouts-signal-packet-loss",
+     "name": "Retransmission timeouts signal packet loss",
+     "description": "A loss that fast retransmit can't repair waits for the retransmission timeout: at least 200 ms on Linux, doubling with each retry. A lost SYN costs 1 s, then 3 s in total. If latency histograms cluster near 200 ms, 1 s or 3 s, suspect packet loss rather than slow code. Find the loss before tuning code or setting RPC timeouts."
+    },
+    {
+     "id": "network-latency/latency-explodes-as-utilisation-nears-saturation",
+     "name": "Latency explodes as utilisation nears saturation",
+     "description": "Queueing wait grows as ρ/(1−ρ) service times (M/M/1): about 1× at 50% load, 4× at 80%, 9× at 90%, 99× at 99%; bursty traffic and tails are worse. So for latency-sensitive paths, size links, NIC queues and servers for roughly 50–70% peak utilisation, not average throughput."
+    }
+   ]
+  },
+  {
+   "id": "throughput-of-primitives",
+   "name": "Throughput of common primitives",
+   "entries": [
+    {
+     "id": "throughput-of-primitives/in-cache-memcpy-is-nearly-free",
+     "name": "In-cache memcpy is nearly free",
+     "description": "memcpy of data already in L1 or L2 moves roughly 16–64 bytes per cycle, set by the vector load and store ports. That is tens of GB/s per core. Small copies cost about 10–20 cycles of size dispatch. Copying a few kilobytes to simplify ownership is cheap. Avoiding copies matters for large, cache-spilling or repeated data."
+    },
+    {
+     "id": "throughput-of-primitives/hardware-crc32c-costs-almost-nothing",
+     "name": "Hardware CRC32C costs almost nothing",
+     "description": "Hardware CRC32C (SSE4.2, ARMv8 CRC) handles 8 bytes per instruction with 3-cycle latency. Interleaving three streams, or folding with carry-less multiply, reaches roughly 10–50 GB/s per core. Table-driven CRC manages only 0.5–2 GB/s. With the hardware path, integrity checks on storage and network data cost almost nothing. Insist on that path rather than skipping checks."
+    },
+    {
+     "id": "throughput-of-primitives/fast-hashes-short-key-latency-beats-bandwidth",
+     "name": "Fast hashes: short-key latency beats bandwidth",
+     "description": "xxHash3, wyhash and rapidhash reach 10–30 GB/s on long inputs held in cache. Byte-at-a-time FNV-1a manages about 1 GB/s because it needs one dependent multiply per byte. Hash-table keys are short, so a fixed cost of about 10–30 cycles per key dominates. Choose a hash by its short-key latency and distribution quality, not its headline bandwidth."
+    },
+    {
+     "id": "throughput-of-primitives/sha-256-speed-0-3-to-2-5-gb-s",
+     "name": "SHA-256 speed: 0.3 to 2.5 GB/s",
+     "description": "SHA-256 runs 0.3–0.5 GB/s per core in software and 1.5–2.5 GB/s with SHA extensions (x86 SHA-NI, ARMv8). Its 64 serial rounds work on one block at a time. BLAKE3's tree structure reaches several GB/s per core with SIMD and scales across threads. Hashing a terabyte with SHA-256 takes roughly 10–50 core-minutes. Use BLAKE3 where bandwidth matters."
+    },
+    {
+     "id": "throughput-of-primitives/hardware-aes-gcm-outruns-disks-and-links",
+     "name": "Hardware AES-GCM outruns disks and links",
+     "description": "With AES-NI and carry-less multiply, AES-GCM runs roughly 2–6 GB/s per core, and over 10 GB/s with wide VAES. Pipelined round instructions keep several blocks in flight. Constant-time software AES manages about 0.1–0.2 GB/s. ChaCha20-Poly1305 reaches 1–3 GB/s with ordinary SIMD. One core with AES hardware outruns most disks and links, so encryption cost rarely justifies skipping it."
+    },
+    {
+     "id": "throughput-of-primitives/lz4-and-fast-zstd-gb-s-decompression",
+     "name": "LZ4 and fast zstd: GB/s decompression",
+     "description": "LZ4 compresses roughly 0.5–1 GB/s per core and decompresses 3–5 GB/s. zstd at levels 1–3 compresses 0.2–0.6 GB/s and decompresses 1–2 GB/s, with entropy coding for a better ratio. Text and logs typically shrink 2–4×. Decompression is mostly byte copying, so it is fast. Compress whenever the link or disk is slower than the compressor."
+    },
+    {
+     "id": "throughput-of-primitives/maximum-ratio-compression-runs-at-mb-s",
+     "name": "Maximum-ratio compression runs at MB/s",
+     "description": "zstd 19+, xz and brotli 11 search exhaustively for matches. They compress at 1–10 MB/s, two to three orders of magnitude slower than fast modes, and typically give 10–40% smaller output. zstd and brotli still decompress cheaply, at about 0.5–1.5 GB/s. xz manages only 50–150 MB/s. Use these settings for write-once, read-many artefacts, never in a request path."
+    },
+    {
+     "id": "throughput-of-primitives/zlib-deflate-is-slow-change-the-library",
+     "name": "zlib deflate is slow; change the library",
+     "description": "zlib deflate at its default level 6 compresses only 20–60 MB/s and inflates 300–600 MB/s. Its compression is over ten times slower than zstd's at a similar ratio, because hash-chain matching and bit-serial Huffman decoding are serial. libdeflate, zlib-ng and ISA-L run 2–5× faster and produce compatible output. Where gzip is required, use one of them. Otherwise prefer zstd."
+    },
+    {
+     "id": "throughput-of-primitives/integer-sorting-millions-versus-hundreds-of-millions-per-second",
+     "name": "Integer sorting: millions versus hundreds of millions per second",
+     "description": "std::sort of a million random 32- or 64-bit integers runs about 10–30 million keys per second per core. Mispredicted comparison branches are the main cost. Vectorised sorts (vqsort, x86-simd-sort) and radix sorts reach roughly 100–500 million keys/s. For large integer-key sorts, use one of those. Sort compact keys, not records reached through pointers."
+    },
+    {
+     "id": "throughput-of-primitives/hash-lookups-are-cache-bound",
+     "name": "Hash lookups are cache-bound",
+     "description": "Open-addressing tables such as Swiss tables and F14 answer in-cache lookups in about 5–20 ns, which is 50–200 M/s per core. Once a table outgrows the last-level cache, each probe is a DRAM miss of about 100 ns. That limits serial lookups to roughly 10 M/s. Batching with prefetch recovers several-fold. Partition joins and group-bys so tables fit in cache."
+    }
+   ]
+  },
+  {
+   "id": "parsing-formatting",
+   "name": "Parsing, text and serialisation speed",
+   "entries": [
+    {
+     "id": "parsing-formatting/json-parsing-speed-depends-on-the-library",
+     "name": "JSON parsing speed depends on the library",
+     "description": "Good scalar JSON parsers (RapidJSON) read about 0.3–1 GB/s. SIMD parsers (simdjson) reach 2–4 GB/s. Convenience libraries (nlohmann) often stay under 0.1 GB/s. The gap comes from branchy byte-at-a-time scanning plus allocating every node, against SIMD structural indexing. When JSON shows in a profile, change the parser or skip the DOM before redesigning the format."
+    },
+    {
+     "id": "parsing-formatting/utf-8-validation-costs-about-as-much-as-a-copy",
+     "name": "UTF-8 validation costs about as much as a copy",
+     "description": "SIMD UTF-8 validation (simdutf) runs at roughly 10–30 GB/s, close to memory bandwidth, and ASCII-only text is faster still. Branchy scalar validators manage about 0.5–2 GB/s, slowest on non-ASCII text. Validate once at the trust boundary and pass a validated type onward. Re-validating the same data, not validation itself, is the usual waste."
+    },
+    {
+     "id": "parsing-formatting/float-parsing-eisel-lemire-not-strtod",
+     "name": "Float parsing: Eisel–Lemire, not strtod",
+     "description": "Classic strtod or atof takes about 50–200 ns per double, more with locale handling. Eisel–Lemire parsers (fast_float, C++17 from_chars, Rust core) take about 10–30 ns per double, around 1 GB/s of numeric text. Their fast path is one 64- or 128-bit multiply, and rare hard cases fall back to a slower path. In number-heavy text, find out which parser runs."
+    },
+    {
+     "id": "parsing-formatting/float-formatting-shortest-round-trip-algorithms",
+     "name": "Float formatting: shortest round-trip algorithms",
+     "description": "Formatting a double with printf-style %.17g costs about 100 ns to 1 µs. Shortest round-trip algorithms (Ryū, Dragonbox, std::to_chars) take about 10–50 ns and also write fewer digits. Older exact methods needed bignum arithmetic, while the new ones use tables of 128-bit powers of ten. Serialise floats with to_chars-class routines, never with streams or sprintf in hot loops."
+    },
+    {
+     "id": "parsing-formatting/integer-formatting-avoid-the-format-interpreter",
+     "name": "Integer formatting: avoid the format interpreter",
+     "description": "snprintf of a 64-bit integer costs about 50–100 ns, mostly spent interpreting the format string and handling locale. Tuned routines ({fmt}, to_chars, digit-pair tables with the length known up front) take about 2–10 ns. Parsing integers costs a few cycles per digit, less with SWAR handling eight digits at once. Treat every per-value call into a format interpreter as cost to remove."
+    },
+    {
+     "id": "parsing-formatting/text-against-binary-for-numeric-data",
+     "name": "Text against binary for numeric data",
+     "description": "A double written as text takes 2–3× the bytes of fixed-width binary and costs about 10–100 cycles to format or parse. Reading little-endian binary in place costs about one load. Text formats therefore top out near 1 GB/s of payload, while in-place binary approaches memcpy speed. Choose binary for bulk numeric data, and text where humans, diffs or interoperability matter."
+    },
+    {
+     "id": "parsing-formatting/binary-schema-decoding-costs-per-field",
+     "name": "Binary schema decoding costs per field",
+     "description": "Protocol Buffers and Thrift decoders typically run at about 0.3–2 GB/s. Cost scales with fields, not bytes: each varint, tag dispatch and field takes about 1–5 ns, and each string or submessage adds an allocation. Many small fields or deep nesting dominate. If decoding shows in profiles, use arenas, string views or zero-copy formats (FlatBuffers, Cap'n Proto)."
+    },
+    {
+     "id": "parsing-formatting/string-comparison-cost-is-the-pointer-chase",
+     "name": "String comparison cost is the pointer chase",
+     "description": "memcmp over long equal prefixes runs at tens of bytes per cycle. Most comparisons, though, differ within the first few bytes, so the cost is the call plus fetching heap data, up to a cache miss of about 100 ns. Keep the length and a 4–12-byte prefix inline (small-string optimisation, Umbra-style strings), or compare hashes first, so most comparisons never dereference."
+    },
+    {
+     "id": "parsing-formatting/substring-and-pattern-search-throughput",
+     "name": "Substring and pattern search throughput",
+     "description": "From cache, memchr runs at tens of GB/s. Good substring search, which filters on two needle bytes with SIMD and then verifies, reaches several GB/s; a naive byte loop manages about 1 GB/s. DFA regex engines run at about 0.5–several GB/s, while backtracking engines can take exponential time. For many needles, use Aho–Corasick or Hyperscan-style matchers."
+    },
+    {
+     "id": "parsing-formatting/stream-and-line-reading-layers-are-slow",
+     "name": "Stream and line-reading layers are slow",
+     "description": "C++ iostream >>, fscanf and per-line reads in interpreted languages parse about 10–100 MB/s, ten times or more below parsing from a buffer. Each token pays for locale lookup, virtual dispatch, locking or interpreter overhead. Read large blocks or mmap, then parse in place with from_chars-class routines. If streams stay, call sync_with_stdio(false) and untie cin."
+    }
+   ]
+  },
+  {
+   "id": "algorithm-constants",
+   "name": "Constant factors of algorithms",
+   "entries": [
+    {
+     "id": "algorithm-constants/insertion-sort-wins-below-about-16-32-elements",
+     "name": "Insertion sort wins below about 16–32 elements",
+     "description": "Insertion sort beats quicksort below roughly 16–32 elements, which is why std::sort and pdqsort switch to it there. Its inner loop is a short, predictable shift through data already in L1, with no recursion or partitioning. Use it for small arrays and subproblems. Measure the cutoff, because it depends on element size and comparison cost."
+    },
+    {
+     "id": "algorithm-constants/linear-search-beats-binary-search-on-small-arrays",
+     "name": "Linear search beats binary search on small arrays",
+     "description": "On sorted integer arrays, a linear scan (ideally SIMD) beats binary search up to roughly 32–128 elements. Binary search's data-dependent branch mispredicts about half its steps at ~15–20 cycles each, while a scan is predictable and streams whole cache lines. Search small key arrays such as B-tree nodes linearly. The crossover depends on key size and vector width."
+    },
+    {
+     "id": "algorithm-constants/lookup-cost-hash-sorted-array-tree",
+     "name": "Lookup cost: hash, sorted array, tree",
+     "description": "In a large set that does not fit in cache, one lookup costs about one cache miss (~100 ns) in an open-addressing hash table. Binary search over a sorted array costs several misses, because only the top levels stay cached. A pointer-based tree costs one miss per level, often 20 or more. Use hashing for point lookups and sorted arrays when you need ranges or order."
+    },
+    {
+     "id": "algorithm-constants/radix-sort-against-comparison-sort-per-element",
+     "name": "Radix sort against comparison sort per element",
+     "description": "Comparison sorting costs roughly 30–100 ns per element for millions of 32-bit keys. The cost grows with log n, and mispredicted comparisons slow it further. LSD radix sort makes one pass per key byte at a few ns per element, about 10–20 ns in total. For large arrays of fixed-width numeric keys, prefer radix or vectorised sorts."
+    },
+    {
+     "id": "algorithm-constants/constant-factors-outweigh-log-factors",
+     "name": "Constant factors outweigh log factors",
+     "description": "For data in memory, log2 n is at most about 30. Missing cache on every element costs ~100 ns, while streaming costs about 1 ns per element, a factor of ~100. So an O(n log n) pass with sequential access often beats an O(n) pass that takes a miss per element. Before trusting the asymptotics, compare access patterns and constants."
+    },
+    {
+     "id": "algorithm-constants/multiply-out-the-quadratic-before-rejecting-it",
+     "name": "Multiply out the quadratic before rejecting it",
+     "description": "A simple inner step costs about 1 ns. So n² work takes ~1 ms at n = 1,000, ~0.1 s at 10,000 and ~10 s at 100,000. A quadratic algorithm is fine when n is small and bounded, and it often beats a cleverer one there. When users or input files control n, the same algorithm becomes a latent outage. Check where n comes from."
+    },
+    {
+     "id": "algorithm-constants/measure-cost-per-element-not-total-time",
+     "name": "Measure cost per element, not total time",
+     "description": "Report throughput as ns or cycles per element, or bytes per cycle, because these compare across input sizes and machines. Simple streaming loops cost ~0.1–1 ns per element, and a cache miss per element costs ~100 ns. If the per-element cost jumps as n grows, the data has crossed a cache level or the code does hidden superlinear work."
+    },
+    {
+     "id": "algorithm-constants/arrays-beat-linked-lists-even-for-insertion",
+     "name": "Arrays beat linked lists, even for insertion",
+     "description": "Walking a linked list that is not in cache costs ~100 ns per node, because each next pointer is a dependent miss that prefetchers cannot hide. An array streams at about 1 ns per element or less. Inserting mid-vector moves ~n/2 elements at 10+ GB/s, and a list must first walk to the insertion point. So vectors win up to thousands of elements."
+    },
+    {
+     "id": "algorithm-constants/branchless-and-eytzinger-layout-binary-search",
+     "name": "Branchless and Eytzinger-layout binary search",
+     "description": "Binary search on large arrays can run roughly 2–3x faster at the same O(log n). A branchless version replaces mispredicted branches with conditional moves. An Eytzinger (breadth-first) layout lets you prefetch several levels ahead, so cache misses overlap. Use them for read-mostly sorted arrays searched often; keep the plain layout when you need range scans or cheap inserts."
+    },
+    {
+     "id": "algorithm-constants/select-instead-of-sorting-for-median-or-top-k",
+     "name": "Select instead of sorting for median or top-k",
+     "description": "nth_element (quickselect) finds a median or the k-th element in linear time, several times faster than sorting a million elements. partial_sort or a size-k heap costs about n log k. Sorting everything to read a few entries pays the full log n factor and every move. Select first, then sort only the k results if their order matters."
+    }
+   ]
+  },
+  {
+   "id": "floating-point-speed",
+   "name": "Floating-point speed",
+   "entries": [
+    {
+     "id": "floating-point-speed/subnormals-can-cost-a-hundred-cycles-each",
+     "name": "Subnormals can cost a hundred cycles each",
+     "description": "On Intel cores, an operation that produces or consumes a subnormal can take a microcode assist of 100–200 cycles instead of 4. AMD Zen and recent Arm cores pay far less. Decaying filters and iterative solvers drift into that range. Set FTZ/DAZ for DSP threads, or add a tiny offset, if accuracy allows."
+    },
+    {
+     "id": "floating-point-speed/divide-and-square-root-cost-about-ten-multiplies",
+     "name": "Divide and square root cost about ten multiplies",
+     "description": "Double division and square root take 13–20 cycles latency. The divider is not fully pipelined, so they issue only every 4–6 cycles, while a multiply takes 4 and issues twice per cycle. Hoist 1/c out of loops yourself. Compilers will not, because x*(1/c) differs from x/c unless c is a power of two."
+    },
+    {
+     "id": "floating-point-speed/approximate-reciprocal-plus-one-newton-step",
+     "name": "Approximate reciprocal plus one Newton step",
+     "description": "rcpps and rsqrtps give about 12 correct bits in 4–5 cycles and are fully pipelined. One Newton–Raphson step of two or three FMAs reaches about 22 bits, still several times the throughput of sqrt plus divide. Use them for normalisation and graphics. Results differ between Intel and AMD, so avoid them where reproducibility matters."
+    },
+    {
+     "id": "floating-point-speed/fma-doubles-peak-flops-and-changes-rounding",
+     "name": "FMA doubles peak flops and changes rounding",
+     "description": "A fused multiply-add costs the same as a multiply: about 4 cycles latency, two per cycle. Peak flops assume FMA, so without it you get half. It rounds once, so results differ in the last bit from a separate multiply and add. GCC and Clang contract by default, so set -ffp-contract where bit-reproducibility matters."
+    },
+    {
+     "id": "floating-point-speed/float-beats-double-only-in-vectors-and-memory",
+     "name": "Float beats double only in vectors and memory",
+     "description": "In scalar code, float and double add and multiply take the same cycles, so float's gain is memory. A SIMD register holds twice as many floats, which doubles both arithmetic throughput and bandwidth, and division is cheaper too. Choose float for vectorised or bandwidth-bound kernels whose error analysis allows 24-bit mantissas."
+    },
+    {
+     "id": "floating-point-speed/fast-math-is-a-bundle-enable-parts",
+     "name": "Fast-math is a bundle; enable parts",
+     "description": "-ffast-math bundles several flags: reassociation (lets reductions vectorise, often 4–16x faster), reciprocal math, no errno (errno otherwise blocks vectorised sqrt), and assuming no NaN or infinity, which silently deletes isnan checks. GCC executables also get startup code that sets FTZ/DAZ for the whole process. Enable only the flags you need, per file."
+    },
+    {
+     "id": "floating-point-speed/stray-double-literals-cost-conversions-and-lanes",
+     "name": "Stray double literals cost conversions and lanes",
+     "description": "Conversions between int and float, or float and double, are single instructions of 3–7 cycles latency: cheap, but not free. The common hidden cost is a double literal in float code. x*0.1 promotes x, multiplies in double and converts back, adding two conversions and halving vector width. Write 0.1f. Unsigned 64-bit conversions need several instructions before AVX-512."
+    },
+    {
+     "id": "floating-point-speed/never-switch-rounding-mode-per-operation",
+     "name": "Never switch rounding mode per operation",
+     "description": "Changing the rounding mode (fesetround, or writing MXCSR or FPCR) costs tens of cycles and can serialise the FP pipeline. Instead, use instructions with explicit rounding: SSE4.1 roundps, or AVX-512 embedded rounding. Compile with -msse4.1 or later so that floor, ceil and trunc are inlined instead of calling libm."
+    },
+    {
+     "id": "floating-point-speed/long-double-is-slow-compensate-instead",
+     "name": "Long double is slow; compensate instead",
+     "description": "On x86, long double is 80-bit x87: scalar only, never vectorised, and several times slower than SSE double in loops. On AArch64 Linux it is 128-bit software emulation, tens to a hundred times slower. For extra precision in hot code, use compensated (Kahan) summation or double-double arithmetic, at roughly 2–10x the cost of plain double."
+    },
+    {
+     "id": "floating-point-speed/floor-and-round-need-sse4-1-to-be-cheap",
+     "name": "floor and round need SSE4.1 to be cheap",
+     "description": "On baseline x86-64 (SSE2), floor, ceil and trunc become libm calls or multi-instruction sequences of about 10–20 cycles, and they block vectorisation. With SSE4.1 or later (-march=x86-64-v2) each is one roundsd/roundps, about 8 cycles latency, pipelined. round() is never one instruction, so prefer rint or nearbyint in hot loops."
+    }
+   ]
+  },
+  {
+   "id": "compiler-behaviour",
+   "name": "What compilers do and do not do",
+   "entries": [
+    {
+     "id": "compiler-behaviour/debug-builds-are-3-100-slower",
+     "name": "Debug builds are 3–100× slower",
+     "description": "Unoptimised (-O0) code usually runs 3–10× slower than -O2. Template- or iterator-heavy C++ and Rust can be 10–100× slower, because every variable lives in memory and nothing is inlined. Never profile or benchmark a debug build. To debug at usable speed, build with -Og or -O1 plus debug info, which costs little."
+    },
+    {
+     "id": "compiler-behaviour/possible-aliasing-forces-reloads-and-blocks-vectorisation",
+     "name": "Possible aliasing forces reloads and blocks vectorisation",
+     "description": "If two pointers might refer to the same memory, the compiler must reload values after every store through either one. It can vectorise only behind runtime overlap checks, and char* may alias anything. Hot loops can lose 2–4×. Copy fields and loop bounds into locals, use __restrict, and pass small values rather than references."
+    },
+    {
+     "id": "compiler-behaviour/signed-overflow-is-undefined-which-helps-loop-indices",
+     "name": "Signed overflow is undefined, which helps loop indices",
+     "description": "Signed overflow is undefined behaviour in C and C++, so the compiler may widen a signed index to a 64-bit induction variable and assume the loop ends. A 32-bit unsigned index must wrap, which can add extensions to address arithmetic or block vectorisation. The cost is usually a few percent, occasionally a whole vectorised loop. Prefer size_t or 64-bit signed indices."
+    },
+    {
+     "id": "compiler-behaviour/check-autovectorisation-reports-instead-of-assuming",
+     "name": "Check autovectorisation reports instead of assuming",
+     "description": "Autovectorisation is worth 4–16× on 32-bit elements with AVX2 or AVX-512. It fails on loop-carried dependencies, early exits, calls that were not inlined, gathers or strided access, possible aliasing and mixed element widths. Read -fopt-info-vec-missed or -Rpass-missed=loop-vectorize output. If the loop was missed, restructure it or write intrinsics."
+    },
+    {
+     "id": "compiler-behaviour/floating-point-reductions-stay-scalar-without-reassociation",
+     "name": "Floating-point reductions stay scalar without reassociation",
+     "description": "Without -ffast-math or -fassociative-math, the compiler may not reorder floating-point additions. A sum or dot product therefore stays one serial chain at about 4 cycles per element. Vectorised with several accumulators it would process several elements per cycle, 10–30× faster on data in L1. Write multiple accumulators yourself or use an opt-in '#pragma omp simd reduction'."
+    },
+    {
+     "id": "compiler-behaviour/inlining-follows-size-heuristics-and-stops-at-boundaries",
+     "name": "Inlining follows size heuristics and stops at boundaries",
+     "description": "Compilers inline small functions, roughly tens of instructions, and static functions with a single caller. They rarely inline large or recursive ones, and never across files without LTO or through unresolved virtual or indirect calls. The main gain is the constants, aliasing facts and vectorisation inlining exposes, not the few cycles of the call. Force-inline hot helpers; mark cold paths noinline."
+    },
+    {
+     "id": "compiler-behaviour/link-time-optimisation-gains-about-0-10",
+     "name": "Link-time optimisation gains about 0–10%",
+     "description": "LTO typically speeds programs up 0–10%, often about 5%, mostly by inlining and dropping dead code across translation units. It helps most when small hot functions sit in other source files, and little for header-only code or single-file kernels. ThinLTO adds moderate link time and is worth enabling by default for release builds."
+    },
+    {
+     "id": "compiler-behaviour/profile-guided-optimisation-gains-10-30-on-branchy-code",
+     "name": "Profile-guided optimisation gains 10–30% on branchy code",
+     "description": "PGO speeds up large, branchy programs such as compilers, interpreters, databases and browsers by 10–30%. It inlines and lays out code by measured hotness, keeping cold paths out of the instruction cache and branch predictors. Post-link layout (BOLT, Propeller) adds roughly 5–15% more. Tight numeric kernels gain little. Use it only with a representative training workload."
+    },
+    {
+     "id": "compiler-behaviour/default-x86-64-builds-target-2003-era-sse2",
+     "name": "Default x86-64 builds target 2003-era SSE2",
+     "description": "Without -march, x86-64 compilers target SSE2: 16-byte vectors with no AVX2, FMA, BMI or POPCNT, so popcount becomes a library call or bit trick. Targeting x86-64-v3 (Haswell, 2013 on) gives up to about 2× in vectorised loops and almost nothing in scalar code. Pick a baseline for each deployment, or use function multiversioning or runtime dispatch for hot kernels."
+    },
+    {
+     "id": "compiler-behaviour/compilers-rewrite-locally-never-structurally",
+     "name": "Compilers rewrite locally, never structurally",
+     "description": "Compilers reliably fold constants, remove common subexpressions and dead code, hoist invariants and unroll. They turn division by a compile-time constant into a multiply of a few cycles, against 15–40 for a 64-bit divide. They do not change data layout, loop order, allocations or the algorithm. Those decide most of the speed and are the programmer's job."
+    }
+   ]
+  },
+  {
+   "id": "runtime-overheads",
+   "name": "Language and run-time overheads",
+   "entries": [
+    {
+     "id": "runtime-overheads/interpreters-run-scalar-loops-10-100-slower",
+     "name": "Interpreters run scalar loops 10–100× slower",
+     "description": "CPython-style interpreters manage about 10–100 million simple operations per second, because each one pays for dispatch, type checks and reference counting. Compiled code does one or more per cycle. The gap shrinks to about 1–3× when the time goes to library calls or I/O. So move the hot loop into vectorised libraries or compiled code rather than tuning the Python."
+    },
+    {
+     "id": "runtime-overheads/boxed-numbers-cost-3-5-memory-plus-a-pointer-chase",
+     "name": "Boxed numbers cost 3–5× memory plus a pointer chase",
+     "description": "A boxed number is a heap object (a Python int is 28 bytes, a Java Integer 16) reached through an 8-byte pointer. A collection of them is 3–5× larger than a primitive array, and every access is a dependent load that may miss the cache. Keep bulk numeric data in primitive or typed arrays such as numpy, int[] or Float64Array."
+    },
+    {
+     "id": "runtime-overheads/garbage-collection-needs-2-3-heap-headroom",
+     "name": "Garbage collection needs 2–3× heap headroom",
+     "description": "Tracing-GC work grows with live data divided by free space. With the heap at 2–3× the live set, the cost is usually 5–15% of CPU. Squeezed towards 1.2×, collections run almost continuously and can cost more than the program's own work. Size heaps from the live set measured after a full GC, and cut the allocation rate before tuning flags."
+    },
+    {
+     "id": "runtime-overheads/gc-pauses-ms-young-seconds-full-sub-ms-concurrent",
+     "name": "GC pauses: ms young, seconds full, sub-ms concurrent",
+     "description": "Young-generation pauses run about 1–10 ms and scale with survivors, not heap size. Full stop-the-world compaction costs roughly a second per few GB of live data. Concurrent collectors (ZGC, Shenandoah, Go) keep pauses under 1 ms but spend about 5–15% of throughput on barriers and background threads. Choose the collector by tail-latency target versus throughput."
+    },
+    {
+     "id": "runtime-overheads/jit-warm-up-takes-seconds-before-peak-speed",
+     "name": "JIT warm-up takes seconds before peak speed",
+     "description": "HotSpot first interprets, 10–50× slower than peak. It compiles with C1 after thousands of calls and with C2 after about 10,000, so steady state takes seconds to tens of seconds, and deoptimisation can drop code back. Benchmark only after warm-up (JMH). Short-lived processes and serverless functions may do better with ahead-of-time compilation or CDS."
+    },
+    {
+     "id": "runtime-overheads/bounds-and-overflow-checks-0-5-unless-blocking-vectorisation",
+     "name": "Bounds and overflow checks: ~0–5%, unless blocking vectorisation",
+     "description": "A check is a compare plus a well-predicted branch, about a cycle, and compilers often hoist or remove it in simple loops, so the overall cost is usually 0–5%. It reaches 2–4× when a check prevents vectorisation or unrolling. Keep checks on. In hot loops, use iterators, slice once or assert lengths before the loop so the compiler can elide them."
+    },
+    {
+     "id": "runtime-overheads/atomic-reference-counts-cost-5-200-cycles-each",
+     "name": "Atomic reference counts cost 5–200 cycles each",
+     "description": "A non-atomic increment or decrement costs about a cycle plus a write to the object's cache line. An atomic one costs about 5–20 cycles uncontended and 50–200+ when cores share the object, because the line bounces between them. Copying shared_ptr or Arc in hot paths therefore adds up. Borrow or pass by reference, move instead of copying, and use non-atomic Rc within one thread."
+    },
+    {
+     "id": "runtime-overheads/keep-dynamic-language-call-sites-monomorphic",
+     "name": "Keep dynamic-language call sites monomorphic",
+     "description": "JavaScript engines, PyPy and CPython 3.11+ cache object shapes at each site. A monomorphic property access is a shape check plus a fixed-offset load, a few cycles. Polymorphic sites (2–4 shapes) are slower. Megamorphic sites fall back to hash lookup, roughly 10× slower. Initialise all fields in the constructor in a fixed order, and never add or delete properties on hot objects."
+    },
+    {
+     "id": "runtime-overheads/language-boundary-crossings-cost-10-100-ns-each",
+     "name": "Language-boundary crossings cost 10–100 ns each",
+     "description": "A call from CPython into C costs about 50–100 ns plus argument conversion; a JNI call costs about 10–50 ns; JavaScript-to-Wasm calls now cost a few ns. Per-element calls let this overhead dominate whenever each call does less than about a microsecond of work. Batch instead: pass whole arrays or buffers across once and loop on the native side."
+    },
+    {
+     "id": "runtime-overheads/runtime-start-up-is-a-fixed-per-process-cost",
+     "name": "Runtime start-up is a fixed per-process cost",
+     "description": "Starting a process costs fixed time: native C, Rust or Go binaries about 1 ms, bare Python or Node 20–50 ms, a JVM 50–100 ms, plus 0.1 s to seconds for heavy imports or frameworks. Loading, linking and module initialisation cause it. If you spawn per file, request or serverless call, use a native binary or a persistent worker."
+    }
+   ]
+  },
+  {
+   "id": "estimation-method",
+   "name": "Estimating and measuring performance",
+   "entries": [
+    {
+     "id": "estimation-method/estimate-in-cycles-per-element-first",
+     "name": "Estimate in cycles per element first",
+     "description": "Before measuring, estimate: elements × cycles per element ÷ clock (3–5 GHz). A core retires about 4–8 simple instructions per cycle. Scalar loops usually take 1–5 cycles per element and SIMD loops 0.1–0.5, depending on the work done per element. If a measurement is 10× off the estimate, either your model is wrong or the code is."
+    },
+    {
+     "id": "estimation-method/find-the-bottleneck-class-before-optimising",
+     "name": "Find the bottleneck class before optimising",
+     "description": "Work out four times: bytes moved ÷ bandwidth (DRAM is roughly 10–40 GB/s per core and 100–600 GB/s per socket), operations ÷ throughput, the length of the longest dependency chain × its latency, and I/O waits. The largest one is the limit. Tuning any of the others gains nothing until the cost moves to them."
+    },
+    {
+     "id": "estimation-method/know-the-speed-of-light-bound",
+     "name": "Know the speed-of-light bound",
+     "description": "Before starting, compute the lower bound the hardware allows, from bandwidth or instruction throughput. Code within about 2× of that bound rarely repays more tuning; expect gains of 10–30% at most. Code 10× or more away has a structural problem, such as layout, an algorithm, or a hidden dependency, and large speed-ups are realistic."
+    },
+    {
+     "id": "estimation-method/count-cache-misses-divide-by-overlap",
+     "name": "Count cache misses, divide by overlap",
+     "description": "Count the distinct 64-byte lines touched outside the cache size. Each DRAM miss costs roughly 70–150 ns (300–600 cycles). Independent misses overlap, about 10–20 in flight per core, so the effective cost is near 5–15 ns each. Pointer chasing pays the full latency. So estimate time as misses × latency ÷ overlap."
+    },
+    {
+     "id": "estimation-method/count-unpredictable-branches-times-penalty",
+     "name": "Count unpredictable branches times penalty",
+     "description": "A misprediction costs about 15–20 cycles, the depth of the pipeline refill. Estimate the cost as data-dependent branches × miss rate × ~17. A 50/50 random branch costs about 8–10 cycles per element, often more than the loop's real work. Branches that are well predicted are almost free, so count only the ones that depend on data."
+    },
+    {
+     "id": "estimation-method/read-ipc-and-top-down-counters",
+     "name": "Read IPC and top-down counters",
+     "description": "Run `perf stat` first. IPC below about 1 means the core is stalled; above 2.5–3 it is near its width, so only cutting instructions helps. Top-down level 1 splits pipeline slots into retiring, bad speculation, frontend-bound and backend-bound. A last-level-cache MPKI above roughly 10 suggests a memory-bound loop. These numbers tell you where to look."
+    },
+    {
+     "id": "estimation-method/amdahl-bounds-the-payoff-of-a-hotspot",
+     "name": "Amdahl bounds the payoff of a hotspot",
+     "description": "If the code you are optimising takes a fraction f of the runtime, the speed-up is at most 1/(1−f). Making a 20% hotspot infinitely fast gives only 1.25×. Profile before you choose a target. If the profile is flat, with no function above about 5–10%, the wins need structural changes such as data layout or batching, not micro-tuning."
+    },
+    {
+     "id": "estimation-method/discard-warm-up-report-median-and-spread",
+     "name": "Discard warm-up, report median and spread",
+     "description": "The first runs pay for page faults, cold caches, untrained predictors, JIT compilation and the frequency ramp-up, over milliseconds to tens of milliseconds. Turbo and thermal limits can swing results by 10–30%. Discard warm-up runs, repeat, and report the median with its spread. Treat differences under 2–3% as noise unless the runs are interleaved and many, or you also compare instruction counts."
+    },
+    {
+     "id": "estimation-method/sampling-profiles-need-thousands-of-samples",
+     "name": "Sampling profiles need thousands of samples",
+     "description": "Profilers sample at about 1–10 kHz. A function's measured share p has a standard error of √(p(1−p)/n), so ±1% needs a few thousand samples, meaning seconds of run time. Skid assigns a stall's cost to the instructions just after the real culprit. Treat entries below about 1%, and the exact attribution to single lines, as noise."
+    },
+    {
+     "id": "estimation-method/microbenchmarks-flatter-by-2-10",
+     "name": "Microbenchmarks flatter by 2–10×",
+     "description": "In a tight loop the caches are warm, the predictors are trained, and the code and data fit in L1 or L2. That can make a routine 2–10× faster than it runs in production. Use working sets and input distributions the size of production. Consume the results so the compiler cannot delete the work. Confirm the gain end to end before you accept it."
+    }
+   ]
+  },
+  {
+   "id": "accelerators",
+   "name": "GPUs and accelerators",
+   "entries": [
+    {
+     "id": "accelerators/pcie-host-device-copies-run-at-tens-of-gb-s",
+     "name": "PCIe host-device copies run at tens of GB/s",
+     "description": "Host–device copies reach about 25 GB/s on PCIe 4.0 x16 and 50 GB/s on 5.0. They run roughly half that from pageable memory and add ~10 µs fixed cost per copy. That is 10–100x below device memory bandwidth. Data should cross the bus once and be reused many times. Use pinned buffers and overlap copies with compute."
+    },
+    {
+     "id": "accelerators/kernel-launches-cost-microseconds-each",
+     "name": "Kernel launches cost microseconds each",
+     "description": "Launching a kernel costs about 2–10 µs of host time, and a synchronising round trip 10–50 µs, depending on driver and API. Chains of kernels that each run under ~10 µs are launch-bound. Fuse them, batch work into fewer launches, or record a CUDA graph, which cuts per-kernel overhead to around 1 µs."
+    },
+    {
+     "id": "accelerators/small-jobs-are-not-worth-offloading",
+     "name": "Small jobs are not worth offloading",
+     "description": "Offloading pays only when the CPU time saved exceeds the transfer time plus a ~20–50 µs round trip, which is ~10^5 core cycles. A job that a vectorised CPU finishes in under ~100 µs, or one that touches each transferred byte only a few times, should stay on the CPU unless its data already lives on the device."
+    },
+    {
+     "id": "accelerators/gpu-memory-bandwidth-is-tb-s-if-coalesced",
+     "name": "GPU memory bandwidth is TB/s, if coalesced",
+     "description": "Datacenter GPUs with HBM read 3–8 TB/s; consumer GDDR cards 0.5–1.8 TB/s. A server socket gets 0.2–0.6 TB/s and one core 10–30 GB/s. Memory-bound kernels gain by the bandwidth ratio, about 5–15x over a socket, not the FLOP ratio. They get it only with coalesced access: scattered 4-byte reads waste most of each 32-byte sector."
+    },
+    {
+     "id": "accelerators/device-memory-capacity-is-the-hard-wall",
+     "name": "Device memory capacity is the hard wall",
+     "description": "Device memory is 8–32 GB on consumer cards and 80–288 GB on datacenter parts, against hundreds of GB to TB on the host. A working set that does not fit runs at PCIe speed. Unified-memory oversubscription is worse, paying page-fault migrations of tens of µs each. Tile, stream, or shard across devices."
+    },
+    {
+     "id": "accelerators/compute-bound-only-above-the-flop-per-byte-ratio",
+     "name": "Compute-bound only above the FLOP-per-byte ratio",
+     "description": "A GPU is compute-bound only above its FLOP-to-byte ratio. That is roughly 10–80 FLOP/byte for FP32 vector math and 100–600 for low-precision tensor cores (e.g. ~1 PFLOP/s BF16 against ~3 TB/s). Elementwise ops, reductions and small matrix products fall far below it, so fuse them and judge kernels by bytes moved, not FLOPs."
+    },
+    {
+     "id": "accelerators/compare-gpus-against-a-full-vectorised-socket",
+     "name": "Compare GPUs against a full vectorised socket",
+     "description": "Against one core a GPU looks 100–1000x faster: a core gives ~0.1–0.2 TFLOP/s FP32 with AVX-512 FMA, a GPU 30–80 TFLOP/s on vector units. The honest baseline is a vectorised, multithreaded socket (3–15 TFLOP/s), giving typically 5–20x for FP32 dense compute and 5–15x for bandwidth-bound work. Distrust speedups measured against scalar single-threaded code."
+    },
+    {
+     "id": "accelerators/fp64-and-low-precision-rates-vary-enormously",
+     "name": "FP64 and low-precision rates vary enormously",
+     "description": "FP64 runs at 1/32–1/64 of the FP32 rate on consumer and inference GPUs, but at half or equal rate on HPC parts like A100/H100. Newer AI-focused parts have cut it again. Tensor-core BF16/FP16 gives 2–16x FP32 vector throughput, most on datacenter parts, and FP8 doubles that. Check the target's ratios before porting double-precision code."
+    },
+    {
+     "id": "accelerators/gpu-reductions-are-not-bitwise-reproducible-by-default",
+     "name": "GPU reductions are not bitwise reproducible by default",
+     "description": "Floating-point atomics and split-K or multi-block reductions sum in varying order, so results differ in the last bits between runs and across GPU models. Deterministic library modes and fixed-order tree reductions fix this. They often cost little but can make affected kernels such as scatter-add 1.2–2x slower. Decide early whether bitwise reproducibility is required."
+    },
+    {
+     "id": "accelerators/gpus-need-10-4-10-5-threads-in-flight",
+     "name": "GPUs need 10^4–10^5 threads in flight",
+     "description": "A GPU needs roughly 10^4–10^5 threads in flight, tens of warps on each of ~100 SMs, to hide memory latency of 400–800 cycles. A problem with only thousands of independent items, or a launch with fewer blocks than SMs, leaves most of the chip idle. Batch independent problems together or keep that work on the CPU."
+    }
+   ]
+  }
+ ]
+}

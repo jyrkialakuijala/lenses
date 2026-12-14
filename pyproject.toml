@@ -1,6 +1,6 @@
 [project]
 name = "lenses"
-version = "0.2.1"
+version = "0.3.0"
 description = "Many-viewpoint project review that produces a prioritized to-do graph for agents"
 readme = "README.md"
 license = "Apache-2.0"
@@ -24,7 +24,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-lenses = ["taxonomies/*.json"]
+lenses = ["taxonomies/*.json", "library/*.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

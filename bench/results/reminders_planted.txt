@@ -1,0 +1,10 @@
+Reminders and the planted-defect project: 30 experts on claude-opus-5-5, one round, taxonomy experts.
+Arms: none (--toolkit 0); short (3 algorithms, 3 Python gems, summaries only: the default);
+all (also traps, performance, physics, with full algorithm descriptions, before machine learning was added).
+
+none seed 1: Planted defects found: 18 of 20 judged (recall 90%); 116 findings -> 25 distinct problems
+none seed 2: Planted defects found: 19 of 20 judged (recall 95%); 113 findings -> 34 distinct problems
+short seed 1: Planted defects found: 19 of 20 judged (recall 95%); 115 findings -> 28 distinct problems
+short seed 2: Planted defects found: 17 of 20 judged (recall 85%); 114 findings -> 31 distinct problems
+all seed 1: Planted defects found: 16 of 20 judged (recall 80%); 115 findings -> 21 distinct problems
+all seed 2: Planted defects found: 14 of 20 judged (recall 70%); 112 findings -> 21 distinct problems

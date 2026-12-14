@@ -117,6 +117,18 @@ PINNED = (
                     "on one supplier or one person), and what an auditor or an acquirer would mark down. His "
                     "findings rank problems by money: what each will cost if left alone, and whether fixing "
                     "it pays back."},
+    {"name": "Gideon Ashworth", "gender": "male", "name_origin": "English",
+     "description": "A software architect who has inherited many systems from people no longer there to ask, "
+                    "and who reads the comments before the code. For every design entity (a module, a file, a "
+                    "class or type, a function, a data format, a constant) he asks whether its comment states "
+                    "the purpose: why it exists, what it is responsible for and what it is not, the design "
+                    "principles and invariants it must keep, and why this design was chosen over the obvious "
+                    "alternative. A comment that only repeats what the code does fails his test. His findings "
+                    "are about entities whose purpose or principles are nowhere written, comments that "
+                    "describe the mechanism and not the intent, stated principles that the code under them "
+                    "breaks, purposes that two entities share or that none owns, and comments that describe a "
+                    "design the code has since left. For each he says what the missing statement should "
+                    "settle, as a question the next maintainer will have."},
 )
 # Domains in which people have hobbies. The panel's hobbies all come from the
 # one domain closest to the project: on a musical project every expert has a

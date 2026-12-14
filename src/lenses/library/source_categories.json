@@ -1,0 +1,39 @@
+{
+ "comment": "Written by hand. tools/build_from_source.py has a model read the named files of each source tree and write entries about the techniques found there; they join the algorithms of the library.",
+ "sources": {
+  "brotli": {"name": "Brotli", "repository": "https://github.com/google/brotli", "licence": "MIT"},
+  "libjxl": {"name": "libjxl", "repository": "https://github.com/libjxl/libjxl", "licence": "BSD-3-Clause"}
+ },
+ "categories": [
+  {"id": "brotli-code-construction", "source": "brotli", "name": "Brotli: building prefix codes",
+   "files": ["c/enc/entropy_encode.c", "c/enc/entropy_encode.h", "c/enc/entropy_encode_static.h", "c/enc/brotli_bit_stream.c"],
+   "scope": "building depth-limited Huffman codes from histograms, how the depth limit is enforced, sorting choices for small alphabets, canonical code assignment from depths, bit-reversed codes, the fast tree builder for one-pass compression, static precomputed codes"},
+  {"id": "brotli-code-storage", "source": "brotli", "name": "Brotli: storing prefix codes compactly",
+   "files": ["c/enc/brotli_bit_stream.c", "c/enc/entropy_encode.c", "c/dec/decode.c", "c/dec/huffman.c"],
+   "scope": "simple codes for alphabets of up to four symbols, run-length coding of code lengths with repeat codes, the code-length code and its fixed order, deciding when run-length coding pays, trimming trailing zeros, the space sum that tells the decoder a code is complete"},
+  {"id": "brotli-decoder-tables", "source": "brotli", "name": "Brotli: decoder tables for prefix codes",
+   "files": ["c/dec/huffman.c", "c/dec/huffman.h", "c/dec/decode.c", "c/dec/prefix.h", "c/dec/state.h"],
+   "scope": "two-level lookup tables with a root table and second-level tables, table replication, bit reversal of keys, table sizes bounded in advance, special decoding of simple codes, packing symbol and extra-bit information into table entries, the decoder loop's fast and safe paths"},
+  {"id": "brotli-bit-io", "source": "brotli", "name": "Brotli: bit readers and writers",
+   "files": ["c/enc/write_bits.h", "c/dec/bit_reader.h", "c/dec/bit_reader.c", "c/dec/decode.c", "c/common/platform.h"],
+   "scope": "writing bits with one unaligned 64-bit store, the precondition on the bytes ahead, refilling the bit reader in whole words, peeking and dropping bits, checking the input margin once for a fast path and falling back to a safe path, restoring state when input runs out, masks against shifts"},
+  {"id": "brotli-symbols-costs", "source": "brotli", "name": "Brotli: symbols, extra bits and cost estimates",
+   "files": ["c/enc/command.h", "c/enc/command.c", "c/common/context.h", "c/enc/bit_cost.c", "c/enc/bit_cost_inc.h", "c/enc/fast_log.h", "c/enc/literal_cost.c", "c/enc/cluster_inc.h", "c/enc/block_splitter_inc.h", "c/enc/metablock.c"],
+   "scope": "splitting large values into a prefix symbol and extra bits, the distance and insert-and-copy codes, joint coding of insert and copy lengths, context modelling of literals with lookup tables, estimating the cost of a histogram without building its code, fast log2 tables, clustering histograms, block splitting, cost models for choosing matches"},
+  {"id": "jxl-ans-core", "source": "libjxl", "name": "libjxl: the rANS coder",
+   "files": ["lib/jxl/ans_params.h", "lib/jxl/ans_common.h", "lib/jxl/dec_ans.h", "lib/jxl/dec_ans.cc", "lib/jxl/enc_ans.cc", "lib/jxl/enc_ans.h", "lib/jxl/enc_ans_params.h"],
+   "scope": "the state update of encoding and decoding, the precision of the distribution, why the encoder runs backwards over the tokens and how the bits come out forwards, renormalisation in 16-bit steps, the initial and final state as a check, interleaving raw extra bits with the ANS stream, reciprocal multiplication in place of division"},
+  {"id": "jxl-alias-table", "source": "libjxl", "name": "libjxl: alias tables for ANS decoding",
+   "files": ["lib/jxl/ans_common.h", "lib/jxl/ans_common.cc", "lib/jxl/dec_ans.h", "lib/jxl/dec_ans.cc", "lib/jxl/enc_ans.cc"],
+   "scope": "the alias method that maps a state slot to a symbol with one table lookup, how the table is built from a histogram, the layout of an entry and the branch-free lookup, the bucket size as a shift, how the encoder inverts the mapping, the cost in table size against a plain cumulative table, handling of single-symbol and flat distributions"},
+  {"id": "jxl-histograms", "source": "libjxl", "name": "libjxl: normalising and storing histograms",
+   "files": ["lib/jxl/enc_ans.cc", "lib/jxl/dec_ans.cc", "lib/jxl/ans_common.h", "lib/jxl/ans_common.cc", "lib/jxl/enc_ans_params.h", "lib/jxl/enc_ans_simd.cc"],
+   "scope": "normalising counts so that they sum to the table size, keeping every used symbol above zero, choosing which symbol absorbs the rounding, the compact encodings of a histogram (single symbol, two symbols, flat, and counts by logarithm with a shift), estimating the cost of a histogram, choosing between approximations by their cost"},
+  {"id": "jxl-hybrid-integers", "source": "libjxl", "name": "libjxl: hybrid integer coding and LZ77 in the entropy stream",
+   "files": ["lib/jxl/dec_ans.h", "lib/jxl/dec_ans.cc", "lib/jxl/enc_ans.cc", "lib/jxl/enc_ans_params.h", "lib/jxl/enc_lz77.cc", "lib/jxl/enc_lz77.h"],
+   "scope": "splitting an integer into an entropy-coded token and raw bits, the parameters of the split and what each buys, choosing the split per context from the data, the lossless round trip of the split, run-length and LZ77 copies expressed as tokens of the same stream, the special distance codes for two-dimensional data"},
+  {"id": "jxl-contexts-clustering", "source": "libjxl", "name": "libjxl: contexts, clustering and the prefix-code fallback",
+   "files": ["lib/jxl/enc_cluster.cc", "lib/jxl/enc_cluster.h", "lib/jxl/enc_context_map.cc", "lib/jxl/dec_context_map.cc", "lib/jxl/enc_huffman.cc", "lib/jxl/enc_huffman_tree.cc", "lib/jxl/dec_huffman.cc", "lib/jxl/huffman_table.cc", "lib/jxl/enc_ans.cc"],
+   "scope": "clustering many context histograms into few by the cost of merging, fast clustering against the thorough one, the context map and its coding with move-to-front and run lengths, a limit on the number of clusters, choosing prefix codes in place of ANS for speed, sharing one code path between the two coders"}
+ ]
+}

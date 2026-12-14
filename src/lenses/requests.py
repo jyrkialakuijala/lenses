@@ -76,6 +76,7 @@ def review_request(snapshot, expert, scope, model: str) -> Request:
     prompt = "\n\n".join([
         "PROJECT OVERVIEW\n" + snapshot.brief(),
         "YOUR SCOPE: %s\n%s" % (scope.title, snapshot.listing(scope)),
+        *([expert.reminders] if expert.reminders else []),
         "YOUR VIEWPOINT\n%s\nScope: %s\n\nExamine your scope from this viewpoint and report your findings." % (
             expert.viewpoint, scope.title),
     ])
