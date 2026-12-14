@@ -16,11 +16,18 @@ class Response:
 
 
 class BackendError(Exception):
-    """A call that produced no usable answer; `cost` is the usage it still consumed."""
+    """A call that produced no usable answer; `cost` is the usage it still
+    consumed. `provider_text` is what the provider or the command line said
+    about the failure, never the model's answer: only that text is searched
+    for a rate limit."""
 
-    def __init__(self, message: str, cost: float = 0.0):
+    def __init__(self, message: str, cost: float = 0.0, provider_text: str = ""):
         super().__init__(message)
         self.cost = cost
+        self.provider_text = provider_text
+
+
+REAP_SECONDS = 10.0  # wait for a killed process to hand over its output
 
 
 class CommandLineBackend:
@@ -80,8 +87,19 @@ class CommandLineBackend:
             output, errors = process.communicate(prompt, timeout=self.timeout_seconds)
         except subprocess.TimeoutExpired:
             self._kill(process)
-            process.communicate()
-            raise BackendError("timed out after %.0f s" % self.timeout_seconds)
+            try:
+                output, errors = process.communicate(timeout=REAP_SECONDS)
+            except subprocess.TimeoutExpired:
+                # A descendant left the process group and still holds the pipes.
+                for pipe in (process.stdin, process.stdout, process.stderr):
+                    try:
+                        pipe.close()
+                    except (OSError, ValueError, AttributeError):
+                        pass
+                output, errors = "", "its pipes stayed open after it was killed"
+            said = (errors or output or "").strip()[-300:]
+            raise BackendError("timed out after %.0f s%s" % (
+                self.timeout_seconds, ("; it last wrote: " + said) if said else ""))
         finally:
             with self._lock:
                 self._running.discard(process)

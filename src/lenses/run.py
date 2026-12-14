@@ -306,6 +306,9 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
     log("Project %s: %d files, %d scopes; %d experts x %d scopes = %d possible reviews, "
         "running at most %d." % (snapshot.digest, len(snapshot.files), len(scopes), len(experts),
                                  len(scopes), possible, budget))
+    if snapshot.unlisted:
+        log("  %d files have a line too long to list; experts can read them but no scope shows them: %s" % (
+            len(snapshot.unlisted), "; ".join(snapshot.unlisted[:5])))
     if snapshot.skipped:
         log("  %d files are not reviewed: %s" % (len(snapshot.skipped), "; ".join(
             "%s (%s)" % entry for entry in snapshot.skipped[:5])))
@@ -328,11 +331,14 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
     def live_clusters():
         return [c for c in book.clusters.values() if c.verdict != "refuted"]
 
-    def assemble(items, rejected) -> dict:
+    def assemble(items, rejected, planned=False) -> dict:
         problems = [item for item in items if "duplicate_of" not in item]
         report = {
             "project_digest": snapshot.digest,
             "stop_reason": stop_reason,
+            # False while rounds still run and after an interrupt: the items
+            # then carry no order between them and no duplicate marks.
+            "planned": planned,
             "experts_run": len(finished),
             "experts_possible": possible,
             "findings": len(book.findings),
@@ -550,7 +556,7 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
             stop_reason, interrupted = "interrupted during planning", True
     settle_duplicates(items)
 
-    result = assemble(items, rejected)
+    result = assemble(items, rejected, planned=not interrupted)
     result["interrupted"] = interrupted
     write_run(run_directory, result)
     report = result["report"]

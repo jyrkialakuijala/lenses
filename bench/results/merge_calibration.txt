@@ -1,3 +1,5 @@
+command: python3 bench/calibrate_merge.py runs/self-review-opus --backend claude --model claude-opus-5-5
+The sampled pairs, which quote the reviewed project, go to the claude backend, model claude-opus-5-5.
 428 findings, 8129 pairs in the same file or both project-wide, 236 sampled.
 236 pairs labelled, 0 calls failed.
 
@@ -6,16 +8,16 @@ text cosine                  overlap                  near             same_file
 0.00 to 0.05           0% (12 / 505)         0% (12 / 343)        0% (12 / 3064)                     -
 0.05 to 0.10           0% (12 / 593)         0% (12 / 237)        0% (12 / 1540)                     -
 0.10 to 0.15           0% (12 / 286)          0% (12 / 45)         0% (12 / 352)                     -
-0.15 to 0.20           8% (12 / 126)          0% (12 / 13)          0% (12 / 69)                     -
-0.20 to 0.30          58% (12 / 252)            0% (1 / 1)         25% (12 / 48)                     -
+0.15 to 0.20          17% (12 / 126)          0% (12 / 13)          0% (12 / 69)                     -
+0.20 to 0.30          75% (12 / 252)            0% (1 / 1)          0% (12 / 48)                     -
 0.30 to 0.40         100% (12 / 268)          100% (1 / 1)        100% (12 / 16)                     -
 0.40 to 0.50         100% (12 / 205)          100% (1 / 1)          100% (2 / 2)                     -
 0.50 to 0.60         100% (12 / 117)                     -                     -                     -
 0.60 to 0.75          100% (12 / 42)                     -                     -                     -
 0.75 to 1.00            100% (3 / 3)                     -                     -                     -
 
-Per relation: the lowest cosine from which at least 95% of the sampled pairs above it are the same (join without asking), and the highest below which at most 3% are (do not ask):
-  overlap    join from 0.30, ask from 0.20  (111 pairs, 59 same)
-  near       join from never, ask from 0.40  (51 pairs, 2 same)
-  same_file  join from 0.30, ask from 0.20  (74 pairs, 17 same)
-  no_file    join from never, ask from 0.00  (0 pairs, 0 same)
+Per relation, judging each bin on its own: join without asking from the lowest cosine from which every sampled bin is at least 95% the same (on 8 pairs or more); ask from the lowest bin in which more than 3% are the same:
+  overlap    join from 0.30, ask from 0.15  (111 pairs, 62 same)
+  near       join from never: too few pairs or not consistent, ask from 0.30  (51 pairs, 2 same)
+  same_file  join from 0.30, ask from 0.30  (74 pairs, 14 same)
+  no_file    join from never: too few pairs or not consistent, ask from never: no bin has pairs called the same  (0 pairs, 0 same)

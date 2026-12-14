@@ -78,7 +78,8 @@ def main() -> None:
             continue
         ids = []
         for match in answer["matches"]:
-            cleaned = str(match).strip().strip("`[](). ").split()[0] if str(match).strip() else ""
+            words = str(match).strip().strip("`[](). ").split()  # may be empty: "()" or "`"
+            cleaned = words[0] if words else ""
             if cleaned in request.meta["candidates"]:
                 ids.append(cleaned)
             else:
@@ -99,7 +100,8 @@ def main() -> None:
     print("\nRecall by round (a defect counts from the round its shown text was reported):")
     for entry in report["rounds"]:
         found = sum(1 for r in first_round.values() if r <= entry["round"])
-        print("  round %2d  %4d experts  %2d of %d planted  %3d problems listed" % (
+        # Not the final item count: clusters are counted before duplicates across files are removed.
+        print("  round %2d  %4d experts  %2d of %d planted  %3d clusters not refuted" % (
             entry["round"], entry["experts"], found, judged, entry["problems"]))
     unmatched = [i for i in items if i["id"] not in matched_items]
     print("\n%d of %d items match no planted defect. %d of them were confirmed by the pipeline's own "

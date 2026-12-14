@@ -13,6 +13,7 @@ far the estimate of the total is from the real number of defects.
 """
 
 import argparse
+import itertools
 import math
 import multiprocessing
 import os
@@ -24,7 +25,7 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
 from lenses import calls, run
-from lenses.backends.simulated import WORLDS, SimulatedPanel, synthetic_experts, synthetic_snapshot
+from lenses.backends.simulated import CANARY_REFUTE_RATE, WORLDS, SimulatedPanel, synthetic_experts, synthetic_snapshot
 from lenses.design import SELECTIONS
 from lenses.rng import Rng
 
@@ -41,17 +42,27 @@ METRICS = [
 
 def one_run(job: tuple) -> dict:
     world, selection, seed, experts = job
-    quiet = lambda message: None  # noqa: E731
-    calls.log = run.log = quiet
+    directory = tempfile.mkdtemp(prefix="lenses-simulation-")
+    log_path = os.path.join(directory, "log.txt")
+
+    def to_file(message):  # the table stays readable, and a crashed run keeps its log
+        with open(log_path, "a", encoding="utf-8") as handle:
+            handle.write(message + "\n")
+
+    calls.log = run.log = to_file
     rng = Rng(seed).fork("world")
     snapshot = synthetic_snapshot(rng)
     panel_experts = synthetic_experts()
     panel = SimulatedPanel(snapshot, panel_experts, rng, world=world)
     settings = run.Settings(experts=experts, round_size=40, parallel=1, seed=seed, selection=selection,
                             stop_rate=0.0)
-    directory = tempfile.mkdtemp(prefix="lenses-simulation-")
-    result = run.review_project(snapshot, panel_experts, panel, settings, directory)
-    shutil.rmtree(directory)  # kept if the run raised, for inspection
+    try:
+        result = run.review_project(snapshot, panel_experts, panel, settings, directory)
+    except Exception as error:  # say where the run and its log are; they are kept
+        raise RuntimeError("the run world=%s selection=%s seed=%d failed with %s: %s; its directory and "
+                           "log are kept in %s" % (world, selection, seed, type(error).__name__, error,
+                                                   directory)) from error
+    shutil.rmtree(directory)
     book = result["book"]
     shown = {}  # defect -> number of items whose shown text describes it
     mixed = false_items = 0
@@ -119,14 +130,14 @@ def main() -> None:
         "command: python3 bench/simulation.py --seeds %d --experts %d" % (arguments.seeds, arguments.experts)]
     for world in WORLDS:
         out += ["", "World: %s" % world,
-                "%-38s %16s %16s %16s" % ("mean over seeds (standard error)", "adaptive", "balanced", "random")]
+                "%-38s" % "mean over seeds (standard error)" + "".join(" %16s" % s for s in SELECTIONS)]
         for key, label in METRICS:
             cells = []
-            for selection in ("adaptive", "balanced", "random"):
+            for selection in SELECTIONS:
                 cells.append("%8.1f (%4.1f)" % mean_and_error(
                     [rows[(world, selection, seed)][key] for seed in seeds]))
-            out.append("%-38s %16s %16s %16s" % (label, *cells))
-        for first, second in (("adaptive", "balanced"), ("balanced", "random"), ("adaptive", "random")):
+            out.append("%-38s" % label + "".join(" %16s" % cell for cell in cells))
+        for first, second in itertools.combinations(SELECTIONS, 2):
             mean, error = mean_and_error([rows[(world, first, seed)]["found"] -
                                           rows[(world, second, seed)]["found"] for seed in seeds])
             out.append("  real defects found, %s minus %s, paired by seed: %+.1f (standard error %.1f)" % (
@@ -134,7 +145,8 @@ def main() -> None:
     refuted = sum(row["canaries_refuted"] for row in rows.values())
     sent = sum(row["canaries_sent"] for row in rows.values())
     out += ["", "False-by-construction claims refuted by the simulated verifier: %d of %d (%.0f%%; it is "
-            "built to refute 85%%)." % (refuted, sent, 100.0 * refuted / max(sent, 1))]
+            "built to refute %.0f%%)." % (refuted, sent, 100.0 * refuted / max(sent, 1),
+                                         100.0 * CANARY_REFUTE_RATE)]
     text = "\n".join(out)
     print(text)
     if arguments.out:

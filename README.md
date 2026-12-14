@@ -11,6 +11,9 @@ or the `pi` command line with your existing sign-in there. The text of the proje
 (tracked and untracked, except what `.gitignore` or `--exclude` leaves out)
 is sent to the model provider, and model answers quoting it are cached on
 disk in the run directory. Do not review a project you may not share.
+With `--backend pi` and a local model nothing leaves the machine, as far as
+pi itself sends nothing. `bench/calibrate_merge.py` sends pairs of findings
+to the backend that made the run, not to another one.
 
 ## Install
 
@@ -42,8 +45,9 @@ spelled `-backend`, `-model` and `-call-seconds`.
     lenses -num 1001 -topic "physical modeling of a trumpet"
 
 writes `experts.md`: the working method all experts share, then experts
-numbered 1 to N, each with a name, a title, its coordinates and a bio of
-150 to 250 words. The structured form is `.lenses/panel.json`. `.lenses/`
+numbered 1 to N, each with a name, a title, its coordinates and a bio.
+The model is asked for 150 to 250 words; what is enforced is at least 40
+words and a length the embedding model can read in full. The structured form is `.lenses/panel.json`. `.lenses/`
 also holds the cache and a copy of the project as the model saw it; it
 ignores itself in git.
 
@@ -99,7 +103,11 @@ project small enough to read in full.
 The run directory belongs to one state of the project. It holds a copy of
 exactly the files under review (`snapshot/`), and the experts work inside
 that copy with read-only tools: they cannot read excluded or ignored
-files, and edits during the run do not reach them. Starting again in the
+files, and edits during the run do not reach them. A run directory inside
+the project ignores itself in git, since it holds that copy and the model
+answers. A file with a line longer than half of `--scope-chars` (minified
+code, data on one line) appears in no listing, because a listing is cut
+between lines only; experts can still read it with their tools. Starting again in the
 same directory continues from the cache; if the project has changed, the
 command refuses and asks for a new directory.
 
@@ -115,7 +123,7 @@ The run proceeds in rounds (`src/lenses/run.py`):
   call fails is tried again in a later round.
 - **Merge.** Findings are compared by place and by wording. Place alone
   never joins two findings; clear cases are joined or kept apart by
-  thresholds fitted to labelled pairs (`bench/calibrate_merge.py`), and
+  thresholds set with labelled pairs as the guide (`bench/calibrate_merge.py`), and
   the rest are decided by a model.
 - **Verify.** Each new problem is checked by a separate call that tries to
   refute it and must quote a line of the project to confirm. Refuted ones
@@ -152,15 +160,23 @@ treat them that way.
     lenses status runs/name
 
 Claims are kept in `claims.json` under a file lock. A claim lasts an hour
-(`--lease`) unless renewed; after that the item is open again. `done`,
+unless renewed (`--lease` on `next` and `renew` sets another length, which
+is stored with the claim); after that another agent may take the item,
+and until one does, its holder can still finish or renew it. `done`,
 `renew` and `release` are refused for an unknown id or for an agent that
-does not hold the claim (`--force` overrides). `next` exits with 2 when
-the remaining items wait on work that others hold, and with 3 when
-everything is done.
+does not hold the claim (`--force` overrides). A claim on an item that a
+later round marked as a duplicate counts for the item it duplicates.
+`next` exits with 2 when the remaining items wait on work that others
+hold, and with 3 when everything is done.
+
+Use the queue after the review has finished. While rounds still run, and
+after an interrupted review, the list has no order between items and no
+duplicate marks, and `next` refuses unless given `--early`.
 
 ## Tests and benchmarks
 
-    python3 -m pytest                  # 50 tests, no model calls
+    pip install -e '.[test]'           # numpy and pytest; or: uv run --extra test pytest
+    python3 -m pytest                  # no model calls
     python3 bench/mutation_check.py    # breaks guarded lines one by one; every break must fail a test
     python3 bench/simulation.py        # simulated panels with known hidden defects
     python3 bench/calibrate_merge.py RUN    # label pairs of findings, to fit the merge thresholds
@@ -175,24 +191,30 @@ defects found:
 
 | World | adaptive | balanced | random | adaptive minus random |
 |---|---|---|---|---|
-| separable: matches what the yield model assumes | 81.8 | 65.5 | 65.5 | +16.4 (1.4) |
-| pairwise: defects seen only by particular concern-stance pairs | 74.2 | 70.0 | 70.5 | +3.6 (1.4) |
-| uniform: adapting cannot help | 124.0 | 122.7 | 123.2 | +0.9 (1.1) |
+| separable: matches what the yield model assumes | 85.0 | 63.5 | 68.0 | +17.0 (1.6) |
+| pairwise: defects seen only by particular concern-stance pairs | 76.3 | 71.2 | 70.5 | +5.8 (1.4) |
+| uniform: adapting cannot help | 126.2 | 126.7 | 124.8 | +1.4 (1.4) |
 
-So the gain comes from learning, not from balancing (balanced equals
-random), it is large only when the world has the structure the model
-assumes, and it does not hurt when there is nothing to learn. Which world
-real projects resemble is not known from this. In the same runs 2 to 12 %
-of the items mix two defects, and the estimate of the total overshoots the
-true 150 by 36 to 86: it is a rough figure, not a bound.
+So the gain comes from learning, not from balancing (balanced is no better
+than random: -4.5, +0.7 and +1.9, each with a standard error near 1.7), it
+is large only when the world has the structure the model assumes, and it
+does not hurt when there is nothing to learn. Which world real projects
+resemble is not known from this. In the same runs 1 to 9 % of the items mix
+two defects, and the estimate of the total overshoots the true 150 by 57
+to 133: it is a rough figure, not a bound.
 
 **Merge thresholds** (`bench/results/merge_calibration.txt`): 236 pairs of
 findings from a real review, labelled by the adjudicating model. Every
 sampled pair with a text cosine of 0.30 or more was one problem; none
-below 0.15 was, even on the same lines. One project, one model.
+below 0.15 was, even on the same lines. One project, one model, 12 pairs
+per bin; a second sample moved the bins between 0.15 and 0.30 by up to 25
+percentage points. The thresholds in `src/lenses/merge.py` are set by hand
+with this table as the guide, and the ones for findings without a file
+rest on no labelled pair.
 
-**Tests of the tests** (`bench/results/mutation_check.txt`): 35 of 35
-deliberate breaks of guarded lines make some test fail.
+**Tests of the tests** (`bench/results/mutation_check.txt`): 54 of 54
+deliberate breaks of guarded lines make some test fail. The check first
+makes sure the tests pass unbroken, and again at the end.
 
 **Planted defects** (`bench/results/planted_opus_60_experts.txt`).
 `bench/planted/project` is a small loudness meter with 20 planted defects.

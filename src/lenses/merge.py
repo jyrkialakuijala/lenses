@@ -11,10 +11,22 @@ import math
 import re
 from dataclasses import dataclass, field
 
-# Thresholds on the text cosine, by how close the places are. They are read
-# off bench/results/merge_calibration.txt: 236 pairs of findings from a real
-# review, labelled by the adjudicating model. In that sample every pair at
-# 0.30 or more was one problem, and none below 0.15 was, whatever the place.
+# Thresholds on the text cosine, by how close the places are. They are set
+# by hand, with bench/results/merge_calibration.txt as the guide: 236 pairs
+# of findings from one real review, labelled by the adjudicating model. In
+# that sample every pair at 0.30 or more was one problem, and none below
+# 0.15 was, whatever the place. Where the constants differ from the file:
+#   join, overlap 0.30:   as measured.
+#   join, near 0.40 and same_file 0.40: one bin more cautious than the 0.30
+#       measured, because few sampled pairs back it (2 for near, 14 for
+#       same_file).
+#   join, no_file 0.60 and ask, no_file 0.15: no labelled pair at all;
+#       chosen cautiously, not measured.
+#   ask, overlap 0.10, near 0.15, same_file 0.20: at or below the lowest bin
+#       in which any sampled pair was one problem (0.15 to 0.20 for overlap;
+#       for same_file 0.20 to 0.30, where one sample of 12 pairs held 3 such
+#       pairs and a second sample none), since asking costs one call and a
+#       missed duplicate costs a second to-do item.
 # One project and one model: fit again (bench/calibrate_merge.py) for others.
 JOIN_TEXT = {"overlap": 0.30, "near": 0.40, "same_file": 0.40, "no_file": 0.60}  # join without asking
 ASK_TEXT = {"overlap": 0.10, "near": 0.15, "same_file": 0.20, "no_file": 0.15}  # below: not worth asking

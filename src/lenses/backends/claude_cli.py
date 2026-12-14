@@ -50,7 +50,7 @@ class ClaudeCli(CommandLineBackend):
             envelope = json.loads(output)
         except json.JSONDecodeError:
             raise BackendError("no JSON from %s (exit %d): %s" % (
-                self.executable, status, (errors or output)[-300:].strip()))
+                self.executable, status, (errors or output)[-300:].strip()), 0.0, errors[-300:])
         if not isinstance(envelope, dict):
             raise BackendError("unexpected output from %s" % self.executable)
         try:
@@ -59,6 +59,9 @@ class ClaudeCli(CommandLineBackend):
             cost = 0.0
         data = envelope.get("structured_output")
         if envelope.get("is_error") or not isinstance(data, dict):
-            raise BackendError("%s: %s" % (
-                envelope.get("subtype", "error"), str(envelope.get("result", ""))[:300]), cost)
+            # With is_error the result is the command line's own error text;
+            # without it, it is the model's answer and says nothing about limits.
+            said = str(envelope.get("result", ""))[:300]
+            raise BackendError("%s: %s" % (envelope.get("subtype", "error"), said), cost,
+                               said if envelope.get("is_error") else "")
         return Response(data, cost, seconds)

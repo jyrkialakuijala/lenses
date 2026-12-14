@@ -7,6 +7,7 @@ Every expert of a run sees the same snapshot, so findings are comparable.
 import fnmatch
 import hashlib
 import os
+import shutil
 import subprocess
 from dataclasses import dataclass, field
 
@@ -38,6 +39,7 @@ class Snapshot:
     files: dict  # path -> list of lines
     skipped: list  # (path, reason)
     scopes: list = field(default_factory=list)
+    unlisted: list = field(default_factory=list)  # in the copy, but with lines too long for a listing
     digest: str = ""
 
     @classmethod
@@ -91,7 +93,7 @@ class Snapshot:
     @classmethod
     def from_files(cls, files: dict, root: str = "", skipped=None, scope_chars: int = 40_000):
         snapshot = cls(root=root, files=dict(sorted(files.items())), skipped=skipped or [])
-        snapshot.scopes = _cut_scopes(snapshot.files, scope_chars)
+        snapshot.scopes, snapshot.unlisted = _cut_scopes(snapshot.files, scope_chars)
         hasher = hashlib.sha256()
         for path, lines in snapshot.files.items():
             hasher.update(path.encode() + b"\0" + "\n".join(lines).encode() + b"\0")
@@ -101,9 +103,25 @@ class Snapshot:
     def materialise(self, directory: str) -> str:
         """Write exactly the snapshot's files under `directory` and return
         it. Experts run there, so their file tools see what the listings
-        show: no excluded or ignored files, no links, no later edits."""
+        show: no excluded or ignored files, no links, no later edits.
+        Whatever else is in `directory` from an earlier state of the project
+        is removed, so a file since deleted or excluded cannot be read."""
+        wanted = {os.path.normpath(os.path.join(directory, *path.split("/"))) for path in self.files}
+        for folder, names, file_names in os.walk(directory, topdown=False):
+            for name in file_names:
+                full = os.path.join(folder, name)
+                if os.path.normpath(full) not in wanted:
+                    os.remove(full)
+            for name in names:
+                full = os.path.join(folder, name)
+                if os.path.islink(full):
+                    os.remove(full)
+                elif not os.listdir(full):
+                    os.rmdir(full)
         for path, lines in self.files.items():
             target = os.path.join(directory, *path.split("/"))
+            if os.path.islink(target) or os.path.isdir(target):  # left by an earlier state
+                os.remove(target) if os.path.islink(target) else shutil.rmtree(target)
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with open(target, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write("\n".join(lines) + ("\n" if lines else ""))
@@ -123,6 +141,9 @@ class Snapshot:
         if self.skipped:
             out.append("Not readable as text (%d): %s" % (
                 len(self.skipped), ", ".join(p for p, _ in self.skipped[:20])))
+        if self.unlisted:
+            out.append("In no listing, because a line is too long; read parts of them with the file tools "
+                       "if you need to (%d): %s" % (len(self.unlisted), ", ".join(self.unlisted[:20])))
         readme = next((p for p in paths if p.lower().startswith("readme") and "/" not in p), None)
         if readme:
             lines = self.files[readme]
@@ -173,11 +194,18 @@ def _list_paths(root: str) -> list:
     return paths
 
 
-def _cut_scopes(files: dict, budget: int) -> list:
+def _cut_scopes(files: dict, budget: int) -> tuple:
     """Pack files in path order into scopes of about `budget` characters,
     preferring to break between top-level directories; split oversized files
-    into line ranges."""
+    into line ranges. Returns (scopes, paths left out of every listing).
+
+    A scope is cut between lines only, so a file with a line longer than
+    half the budget (minified code, data on one line) would make a scope
+    many times the budget, past what a model can read. Such files get no
+    listing; they stay in the copy the experts can read from."""
     groups, current, used = [], [], 0
+    unlisted = [path for path, lines in files.items() if lines and max(map(len, lines)) > budget // 2]
+    files = {path: lines for path, lines in files.items() if path not in set(unlisted)}
 
     def close():
         nonlocal current, used
@@ -211,4 +239,4 @@ def _cut_scopes(files: dict, budget: int) -> list:
         title = names[0] if len(names) == 1 else "%s ... %s (%d files)" % (names[0], names[-1], len(names))
         scopes.append(Scope("k%03d" % index, title, parts))
     scopes.append(Scope(WHOLE_PROJECT, "the whole project, across files", []))
-    return scopes
+    return scopes, unlisted

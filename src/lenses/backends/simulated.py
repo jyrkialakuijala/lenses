@@ -25,6 +25,7 @@ from ..requests import REVIEW_SYSTEM
 from ..snapshot import WHOLE_PROJECT, Snapshot
 from .base import Response
 
+CANARY_REFUTE_RATE = 0.85  # how often the simulated verifier refutes a claim that is false by construction
 WORLDS = ("separable", "pairwise", "uniform")
 FILLER = ["handling", "missing", "value", "wrong", "check", "path", "state", "case", "input", "result"]
 TOPIC_WORDS = 6  # words shared by all findings of one concern
@@ -170,7 +171,7 @@ class SimulatedPanel:
         defect_index = self.truth.get(meta["title"])  # canaries and false findings: None
         roll = self.rng.uniform()
         if defect_index is None:
-            verdict = "refuted" if roll < 0.85 else "uncertain"
+            verdict = "refuted" if roll < CANARY_REFUTE_RATE else "uncertain"
             return {"verdict": verdict, "reason": "simulated", "quote": "", "severity": 1,
                     "line_start": 0, "line_end": 0}
         defect = self.defects[defect_index]

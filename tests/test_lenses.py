@@ -108,6 +108,16 @@ def test_lines_are_counted_like_an_editor_counts_them():
     assert split_lines("") == [] and split_lines("x") == ["x"] and split_lines("x\n\n") == ["x", ""]
 
 
+def test_a_file_with_a_very_long_line_gets_no_listing():
+    files = {"a.py": ["x = %d" % n for n in range(50)], "data.json": ["[" + "1, " * 3000 + "1]"],
+             "min.js": ["var a;", "b" * 600, "c"]}
+    snapshot = Snapshot.from_files(files, scope_chars=1000)
+    assert snapshot.unlisted == ["data.json", "min.js"]
+    assert {part.path for scope in snapshot.scopes for part in scope.parts} == {"a.py"}
+    assert max(len(snapshot.listing(scope)) for scope in snapshot.scopes) < 2000  # near the budget, not 9000
+    assert "data.json" in snapshot.files and "data.json" in snapshot.brief()  # still readable with tools
+
+
 def test_snapshot_stays_inside_the_project(tmp_path):
     project = tmp_path / "project"
     (project / "src").mkdir(parents=True)
@@ -134,6 +144,15 @@ def test_snapshot_stays_inside_the_project(tmp_path):
     found = sorted(os.path.relpath(os.path.join(d, f), copy).replace(os.sep, "/")
                    for d, _, names in os.walk(copy) for f in names)
     assert found == ["src/a.py"]
+    # A later state of the project: the copy must not keep what is gone or excluded.
+    (project / "src" / "a.py").unlink()
+    (project / "src" / "deep").mkdir()
+    (project / "src" / "deep" / "b.py").write_text("print(2)\n")
+    os.makedirs(os.path.join(copy, "old", "empty"))
+    Snapshot.from_directory(str(project), exclude=["secret.txt"]).materialise(copy)
+    assert sorted(os.path.relpath(os.path.join(d, f), copy).replace(os.sep, "/")
+                  for d, _, names in os.walk(copy) for f in names) == ["src/deep/b.py"]
+    assert sorted(os.listdir(copy)) == ["src"]
     capped = Snapshot.from_directory(str(project), max_total_bytes=3)
     assert not capped.files and any("total limit" in reason for _, reason in capped.skipped)
 
@@ -359,28 +378,37 @@ def test_caller_retries_counts_usage_and_reports_failures(tmp_path):
                         "crash": [RuntimeError("bug"), {"value": 3}]})
     caller = Caller(backend, str(tmp_path), parallel=2)
     answers = caller.map([request("flaky"), request("dead"), request("crash")], "test")
-    assert answers == [{"value": 1}, None, {"value": 3}]
-    assert caller.failures == [("probe", "still no")]
-    assert caller.usage_total == pytest.approx(1.25 + 1.0 + 1.0)  # failed attempts are counted too
-    again = Caller(Scripted({"dead": [{"value": 2}]}), str(tmp_path), parallel=2)
+    # A defect in the backend is a failed call, named by its type, and is not asked again.
+    assert answers == [{"value": 1}, None, None]
+    assert sorted(caller.failures) == [("probe", "internal error, RuntimeError: bug"), ("probe", "still no")]
+    assert backend.asked.count("crash") == 1
+    assert caller.usage_total == pytest.approx(1.25 + 1.0)  # failed attempts are counted too
+    again = Caller(Scripted({"dead": [{"value": 2}], "crash": [{"value": 3}]}), str(tmp_path), parallel=2)
     assert again.map([request("flaky"), request("dead"), request("crash")], "test") == [
         {"value": 1}, {"value": 2}, {"value": 3}]
-    assert again.cached == 2 and again.usage_new == 1.0
+    assert again.cached == 1 and again.usage_new == 2.0
     assert again.usage_total == pytest.approx(1.25 + 1.0 + 1.0)  # what the answers cost when made
+
+
+def test_an_answer_survives_a_cache_that_cannot_be_written(tmp_path):
+    blocked = tmp_path / "cache"
+    blocked.write_text("a file where the cache directory should be")
+    caller = Caller(Scripted({"q": [{"value": 1}], "r": [{"value": 2}]}), str(blocked), parallel=1)
+    assert caller.map([request("q"), request("r")], "test") == [{"value": 1}, {"value": 2}]
+    assert not caller.failures and caller.calls == 2
 
 
 def test_rate_limits_are_waited_out_not_counted_as_failures(tmp_path):
     from lenses.calls import rate_limit_wait
-    limited = BackendError("pi stopped with error: 429 Rate limit exceeded for model x (limit: 60 requests "
-                           "per minute). Please retry in 21s or upgrade")
-    assert rate_limit_wait(str(limited), 0) == 22.0
+    said = "429 Rate limit exceeded for model x (limit: 60 requests per minute). Please retry in 21s or upgrade"
+    limited = BackendError("pi stopped with error: " + said, provider_text=said)
+    assert rate_limit_wait(limited.provider_text, 0) == 22.0
     assert rate_limit_wait("overloaded_error", 0) == 5.0 and rate_limit_wait("overloaded_error", 3) == 40.0
     assert rate_limit_wait("overloaded_error", 30) == 120.0
     assert rate_limit_wait("the answer does not fit the schema", 0) is None
     backend = Scripted({"q": [limited, limited, limited, {"value": 1}], "other": [{"value": 2}]})
     caller = Caller(backend, str(tmp_path), parallel=1)
     slept = []
-    caller.sleep = slept.append
     real_monotonic = __import__("time").monotonic
 
     def no_wait(seconds):  # stand in for the wait: let the hold run out
@@ -391,6 +419,11 @@ def test_rate_limits_are_waited_out_not_counted_as_failures(tmp_path):
     assert caller.map([request("q"), request("other")], "test") == [{"value": 1}, {"value": 2}]
     assert not caller.failures and caller.rate_limit_waits == 3
     assert slept and all(0 < seconds <= 22.0 for seconds in slept)
+    # The model's own words are never read as a rate limit: line 429 of a file is not one.
+    quoted = BackendError("the answer does not fit the schema: see line 429, rate limit handling")
+    answer = Caller(Scripted({"q": [quoted, quoted]}), str(tmp_path / "other"), parallel=1)
+    assert answer.map([request("q")], "test") == [None]
+    assert answer.rate_limit_waits == 0 and len(answer.failures) == 1
 
 
 def test_only_valid_answers_are_cached(tmp_path):
@@ -519,6 +552,9 @@ print(json.dumps({"type": "session", "id": "x"}))
 print(json.dumps({"type": "message_end", "message": {"role": "user", "content": [{"type": "text", "text": "{}"}]}}))
 message("Let me read the file first.")
 print("not a json line")
+print("42")
+print("null")
+print('["a", "list"]')
 if mode == "good":
     message('Here it is:\n```json\n{"value": 5}\n```')
 elif mode == "prose":
@@ -688,20 +724,24 @@ def test_results_are_on_disk_after_every_round(tmp_path):
 
     result, _ = simulated_run(tmp_path, wrap=StopsInRoundThree)
     assert result["interrupted"] and result["report"]["stop_reason"] == "interrupted"
+    assert result["report"]["planned"] is False  # no order or duplicate marks: the queue must be told
     assert len(result["report"]["rounds"]) == 2 and result["report"]["experts_run"] == 80
     assert len(open(tmp_path / "todo.jsonl").read().splitlines()) == len(result["items"]) > 0
 
 
 class FailingVerifier:
-    """Fails every verification call of the first round, then recovers."""
+    """Fails every verification call until more than `down_for` reviews have
+    been asked for: for ever by default, or for the first round of 40."""
+
+    down_for = float("inf")
 
     def __init__(self, inner):
-        self.inner, self.round_one = inner, True
+        self.inner, self.reviews = inner, 0
 
     def call(self, request):
-        if request.kind == "review" and "round-two-marker" in request.meta:
-            self.round_one = False
-        if request.kind == "verify" and self.round_one:
+        if request.kind == "review":
+            self.reviews += 1
+        if request.kind == "verify" and self.reviews <= self.down_for:
             raise BackendError("verifier down")
         return self.inner.call(request)
 
@@ -721,11 +761,7 @@ def test_failed_verification_is_unverified_and_checked_later(tmp_path):
     assert all(i["belief"] < 0.9 for i in items)
 
     class RecoversAfterRoundOne(FailingVerifier):
-        def call(self, request):
-            if request.kind == "review":
-                self.seen = getattr(self, "seen", 0) + 1
-                self.round_one = self.seen <= 40
-            return FailingVerifier.call(self, request)
+        down_for = 40
 
     second, _ = simulated_run(tmp_path / "two", experts=80, wrap=RecoversAfterRoundOne)
     early = [i for i in second["items"] if i["found_in_round"] == 1 and "duplicate_of" not in i]
@@ -761,7 +797,14 @@ def test_failed_experts_are_tried_again(tmp_path):
                 raise BackendError("busy")
             return self.inner.call(request)
 
-    class TwiceEach(FirstTryFails):  # the caller's own retry also fails
+    once, _ = simulated_run(tmp_path / "once", experts=80, wrap=FirstTryFails)
+    assert once["report"]["failed_calls"] == 0  # the caller's own second attempt was enough
+    assert once["report"]["experts_run"] == 80
+
+    class TwiceEach:  # the caller's own second attempt fails too
+        def __init__(self, inner):
+            self.inner = inner
+
         def call(self, request):
             if request.kind == "review":
                 key = request.meta["expert"] + request.meta["scope"]
@@ -771,7 +814,7 @@ def test_failed_experts_are_tried_again(tmp_path):
                     raise BackendError("busy")
             return self.inner.call(request)
 
-    result, _ = simulated_run(tmp_path, experts=80, wrap=TwiceEach)
+    result, _ = simulated_run(tmp_path / "twice", experts=80, wrap=TwiceEach)
     log = result["experts"]
     assert result["report"]["experts_run"] == 80 and not any(entry["failed"] for entry in log)
     assert result["report"]["failed_calls"] == 10
@@ -806,7 +849,7 @@ def test_review_stops_when_nothing_new_comes(tmp_path):
     assert len({truth_of(panel, i) for i in result["items"]}) >= 3  # it found problems before stopping
 
 
-def test_balanced_selection_beats_random_in_the_separable_world(tmp_path):
+def test_adaptive_selection_beats_random_in_the_separable_world(tmp_path):
     def found(selection, seed):
         result, panel = simulated_run(tmp_path / ("%s%d" % (selection, seed)), seed=seed, experts=240,
                                       selection=selection, canaries=0)
@@ -867,9 +910,66 @@ def test_queue_leases_run_out_and_can_be_renewed(tmp_path):
     claims[ids[0]]["time"] -= 3000.0
     json.dump(claims, open(queue.path, "w"))
     assert queue.status()["claimed"] == 0  # the lease ran out
+    queue.renew(ids[0], "slow")  # nobody took it meanwhile, so the late holder keeps it
+    assert queue.status()["claimed"] == 1
+    claims = json.load(open(queue.path))
+    claims[ids[0]]["time"] -= 4000.0
+    json.dump(claims, open(queue.path, "w"))
+    assert queue.next("fast")["id"] == ids[0]  # expired again, and now taken
+    with pytest.raises(QueueError, match="held by fast"):
+        queue.finish(ids[0], "slow")  # too late: someone else has it
     with pytest.raises(QueueError):
-        queue.finish(ids[0], "slow")  # too late: someone else may have it
-    assert queue.next("fast")["id"] == ids[0]
+        queue.renew(ids[0], "slow")
+
+
+def test_a_lease_belongs_to_the_claim_not_to_the_reader(tmp_path):
+    ids = queue_run(tmp_path)
+    assert Queue(str(tmp_path), lease_seconds=3600.0).next("patient")["id"] == ids[0]
+    hasty = Queue(str(tmp_path), lease_seconds=0.0)
+    assert hasty.status()["claimed"] == 1  # the first claim still lasts its own hour
+    assert hasty.next("hasty")["id"] == ids[2]  # so the hasty agent gets another item
+    claims = json.load(open(hasty.path))
+    assert claims[ids[0]]["lease"] == 3600.0 and claims[ids[2]]["lease"] == 0.0
+    __import__("time").sleep(0.01)
+    assert Queue(str(tmp_path)).status()["claimed"] == 1  # the hasty claim has run out, the patient one has not
+
+
+def test_claims_follow_an_item_that_became_a_duplicate(tmp_path):
+    ids = queue_run(tmp_path)
+    queue = Queue(str(tmp_path))
+    assert [queue.next("worker")["id"] for _ in range(3)] == [ids[0], ids[2], ids[3]]
+    # A later write of the list finds ids[3] to be a duplicate of ids[4].
+    items = [json.loads(line) for line in open(tmp_path / "todo.jsonl")]
+    for item in items:
+        if item["id"] == ids[3]:
+            item["duplicate_of"] = ids[4]
+        if item["id"] == ids[5]:
+            item["blocked_by"] = [ids[3]]
+    open(tmp_path / "todo.jsonl", "w").write("".join(json.dumps(item) + "\n" for item in items))
+    assert queue.status() == {"open": len(ids) - 4, "claimed": 3, "done": 0}  # ids[4] is held through ids[3]
+    with pytest.raises(QueueError, match="held by worker"):
+        queue.finish(ids[4], "other")
+    queue.finish(ids[3], "worker")  # the duplicate's id still works, and finishes ids[4]
+    assert queue.status() == {"open": len(ids) - 4, "claimed": 2, "done": 1}
+    assert queue.next("other")["id"] == ids[5]  # its blocker is done through the duplicate
+    with pytest.raises(QueueError, match="no open item"):
+        queue.finish("T-rejected-later", "worker")
+    queue.finish("T-rejected-later", "worker", force=True)  # recorded; changes no open item
+    assert queue.status()["done"] == 1
+
+
+def test_an_unfinished_review_hands_out_items_only_when_asked(tmp_path):
+    result, _ = simulated_run(tmp_path, experts=40)
+    assert result["report"]["planned"] is True
+    result["report"]["planned"] = False  # as after every round but the last, and after an interrupt
+    write_run(str(tmp_path), result)
+    queue = Queue(str(tmp_path))
+    with pytest.raises(QueueError, match="has not finished"):
+        queue.next("agent")
+    assert queue.next("agent", early=True)["id"]
+    assert queue.status()["claimed"] == 1
+    assert cli.main(["next", str(tmp_path), "--agent", "second"]) == 1
+    assert cli.main(["next", str(tmp_path), "--agent", "second", "--early"]) == 0
 
 
 def test_queue_tells_waiting_from_finished(tmp_path):
@@ -1100,8 +1200,11 @@ def test_clustering_gives_exact_count_and_spread_order():
     space = ReducedSpace(raw, 10)
     points = space.project(raw)
     assert points.shape == (400, 10) and 0.0 < space.retained < 1.0
-    labels, centres = spherical_kmeans(points, 100, Rng(5))
+    labels, centres, clustering = spherical_kmeans(points, 100, Rng(5))
     assert sorted(set(labels.tolist())) == list(range(100))
+    assert clustering["converged"] and 1 < clustering["iterations"] <= 40
+    _, _, cut_short = spherical_kmeans(points, 100, Rng(5), iterations=1)
+    assert cut_short == {"iterations": 1, "converged": False}  # said, not passed over
     order = spread_order(centres)
     assert sorted(order) == list(range(100))
 
@@ -1113,7 +1216,7 @@ def test_clustering_gives_exact_count_and_spread_order():
     assert closest_pair(order[:10]) < closest_pair(order[-10:])  # early ones are farther apart
     # Many identical points: clusters empty out and must be reseeded.
     heaped = np.vstack([np.tile(points[:1], (30, 1)), points[1:11]])
-    labels, _ = spherical_kmeans(heaped, 20, Rng(6))
+    labels, _, _ = spherical_kmeans(heaped, 20, Rng(6))
     assert sorted(set(labels.tolist())) == list(range(20))
     with pytest.raises(ValueError):
         spherical_kmeans(points[:5], 6, Rng(1))
@@ -1185,12 +1288,22 @@ def test_panel_is_numbered_balanced_and_complete(tmp_path):
     assert "Shared method" in text
     assert len(panel_experts(result)) == 60
 
-    # A rerun asks again only for what was not complete: the spoiled batch.
+    # A rerun asks for no bio again: each usable one was kept on its own.
     calls = stub.bio_calls
     again = generate_panel("trumpets", 60, snapshot, stub, StubEmbedder(), "m",
                            str(tmp_path / "cache"), parallel=2, name_origins=("German", "Japanese", "Arabic"))
     assert [e["bio"] for e in again["experts"]] == [e["bio"] for e in experts]
-    assert stub.bio_calls - calls <= 1
+    assert stub.bio_calls == calls
+    # An answer that the later steps cannot use is not accepted, so it is never cached.
+    from lenses.panel import axes_usable, names_usable
+    few = {axis: [{"name": "only one", "text": "t"}] for axis in ("concerns", "stances", "methods", "hobbies")}
+    assert not axes_usable(few, 60) and not axes_usable({"concerns": []}, 60) and not axes_usable({"concerns": 3}, 60)
+    one_more = dict(few, backgrounds=[{"name": "Luthier", "text": "t"}])  # plus the three required ones
+    assert axes_usable(one_more, 4) and not axes_usable(one_more, 5)
+    origins = {"origins": [{"origin": "German", "family": ["Maier", "Vogel"], "female_given": ["Anna"],
+                            "male_given": ["Karl"]}]}
+    assert names_usable(origins, 4) and not names_usable(origins, 5)
+    assert not names_usable(origins, 4, reserved=["Anna Maier"]) and not names_usable({"origins": ["x"]}, 1)
 
     # A required background survives whatever the model wrote, and is never traded away.
     axes = clean_axes({axis: [{"name": "%s %d" % (axis, i), "text": "t"} for i in range(3)]
@@ -1200,6 +1313,34 @@ def test_panel_is_numbered_balanced_and_complete(tmp_path):
     assert len(axes["backgrounds"]) == 6
 
 
+def test_an_unusable_axes_answer_is_not_cached(tmp_path):
+    from lenses.panel import generate_panel
+
+    class OneConcernFirst(PanelStub):
+        """The first axes answer is too thin to carry the panel; the next ones are fine."""
+        axes_calls = 0
+
+        def call(self, request):
+            if request.kind == "axes":
+                self.axes_calls += 1
+                if self.axes_calls == 1:
+                    return Response({axis: [{"name": "the only one", "text": "t"}] for axis in (
+                        "concerns", "stances", "backgrounds", "methods", "hobbies")})
+            return PanelStub.call(self, request)
+
+    stub, snapshot = OneConcernFirst(), Snapshot.from_files({"README.md": ["# trumpet"]})
+
+    def generate():
+        return generate_panel("trumpets", 30, snapshot, stub, StubEmbedder(), "m", str(tmp_path / "cache"),
+                              parallel=1, name_origins=("German", "Japanese", "Arabic"))
+
+    # Four combinations for 21 experts: the answer cannot be used. Before, it
+    # was cached and the same error came back on every run.
+    with pytest.raises(RuntimeError):
+        generate()
+    assert len(generate()["experts"]) == 30 and stub.axes_calls == 2  # asked again, not replayed
+
+
 def test_call_seconds_reaches_the_backend(tmp_path):
     for name in cli.BACKENDS:
         backend, _ = cli.make_backend(name, str(tmp_path), None, timeout_seconds=7200)
@@ -1207,6 +1348,31 @@ def test_call_seconds_reaches_the_backend(tmp_path):
         assert cli.make_backend(name, str(tmp_path), None)[0].timeout_seconds == 900
     with pytest.raises(SystemExit):
         cli.main(["review", str(tmp_path), "--call-seconds", "0"])
+
+
+def test_review_changes_nothing_in_a_run_directory_of_another_project_state(tmp_path, monkeypatch):
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "a.py").write_text("print(1)\n")
+    run = project / "review"
+    (run / "snapshot").mkdir(parents=True)
+    (run / "run.json").write_text(json.dumps({"project_digest": "an earlier state"}))
+    (run / "snapshot" / "a.py").write_text("the earlier state\n")
+    with pytest.raises(SystemExit, match="new --run directory"):
+        cli.main(["review", str(project), "--run", str(run)])
+    assert (run / "snapshot" / "a.py").read_text() == "the earlier state\n"
+
+    def capture(name, directory, model, **options):
+        raise SystemExit("captured")
+    monkeypatch.setattr(cli, "make_backend", capture)
+    fresh = project / "fresh-review"
+    with pytest.raises(SystemExit, match="captured"):
+        cli.main(["review", str(project), "--run", str(fresh)])
+    assert (fresh / ".gitignore").read_text() == "*\n"  # its copy of the project stays out of commits
+    assert not (tmp_path / "elsewhere" / ".gitignore").exists()
+    with pytest.raises(SystemExit, match="captured"):
+        cli.main(["review", str(project), "--run", str(tmp_path / "elsewhere")])
+    assert not (tmp_path / "elsewhere" / ".gitignore").exists()  # outside the project: nothing to protect
 
 
 def test_review_passes_call_seconds_on(tmp_path, monkeypatch):

@@ -10,11 +10,22 @@ Status: implemented in version 0.2.0, except what is listed here.
   not built.
 - H3, panel experts as records with named fields (T0139): not done; the
   leaky integrator is still written twice (T0161).
-- D1: the merge thresholds are fitted, but to one project and one model
-  (`bench/results/merge_calibration.txt`).
+- D1: the merge thresholds are set by hand with labelled pairs as the
+  guide, from one project and one model
+  (`bench/results/merge_calibration.txt`); the ones for findings without a
+  file rest on no labelled pair.
+- D5: only canaries that are false by construction exist. Claims known to
+  be true, for the planted project, are not built.
 - D6: cross-file duplicates are proposed by word overlap, not by BGE.
 - Decisions taken by the owner: Apache-2.0; Windows is not broken on
   purpose but not tested; the nine pinned experts stay mandatory (T0050).
+
+Everything below this line is the plan as it was written before the work,
+kept as a record. "Today" in it means version 0.1, and the sections on
+decisions describe questions as they stood then; the list above is the
+current state. A second self-review, of version 0.2.0
+(`runs/self-review-0.2.0`, 15 experts, 36 problems), was worked through in
+version 0.2.1.
 
 Most findings are symptoms of a small number of design decisions. The plan
 is organised by those causes, so that one change removes many findings.
@@ -231,8 +242,8 @@ explicitly for every file and pipe (T0006 T0016). Use POSIX separators
 internally (T0120). numpy moves to the embeddings extra (T0112). Rewrite
 the README from the code as it is now, including what is sent to the model
 provider (T0062 T0092 T0109 T0110) and what a default run uses (T0091
-T0148). Windows (T0011 T0115) and the licence (T0010 T0124) are your
-decisions: see the end.
+T0148). Windows (T0011 T0115) and the licence (T0010 T0124) were your
+decisions, since taken: see the status at the top.
 
 ## H. Structure, and the missing link
 
@@ -276,9 +287,11 @@ Mitigations.
 
 ## Decisions that are yours
 
-- Which licence (T0010 T0124).
-- Windows: support it, or declare the tool POSIX-only (T0011 T0115).
-- Whether the nine pinned experts stay mandatory or become a default that
-  can be switched off (T0050).
-- Which model verifies (T0105).
+Decided since (see the status at the top): the licence, Apache-2.0 (T0010
+T0124); Windows, not broken on purpose and not tested (T0011 T0115); the
+nine pinned experts, mandatory (T0050).
+
+Still open:
+
+- Which model verifies (T0105); `--check-model` sets it per run.
 - Which existing projects may serve as bug-fix ground truth (E3).

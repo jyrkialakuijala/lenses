@@ -8,6 +8,7 @@ import re
 import tempfile
 import threading
 import time
+import traceback
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 from .backends.base import BackendError
@@ -74,6 +75,8 @@ class Caller:
         self._hold_until = 0.0  # no call starts before this time: a rate limit was hit
         self._hold_lock = threading.Lock()
         self.sleep = self.stopping.wait  # replaced in tests
+        self._defect_shown = False
+        self._cache_failure_shown = False
 
     def _path(self, request) -> str:
         key = hashlib.sha256(request.key_material().encode()).hexdigest()
@@ -117,7 +120,7 @@ class Caller:
                 response = self.backend.call(request)
             except BackendError as caught:
                 error, wasted = caught, wasted + caught.cost
-                wait = rate_limit_wait(str(caught), limited)
+                wait = rate_limit_wait(caught.provider_text, limited)
                 if wait is not None and limited < RATE_LIMIT_ATTEMPTS:
                     limited += 1  # waiting for the limit is not a failed attempt
                     with self._hold_lock:
@@ -126,13 +129,25 @@ class Caller:
                     continue
                 attempts += 1
                 continue
-            except Exception as caught:  # a failed expert must not stop the panel
-                error = caught
-                attempts += 1
-                continue
+            except Exception as caught:
+                # A defect in a backend, not a provider failure: asking again
+                # would repeat it. It must not stop the other experts, so it
+                # is recorded as a failed call, with its type, and shown once.
+                with self._hold_lock:
+                    first, self._defect_shown = not self._defect_shown, True
+                if first:
+                    log("  a %s call raised %s; the traceback follows, later ones are only counted:\n%s" % (
+                        request.kind, type(caught).__name__, traceback.format_exc()))
+                raise BackendError("internal error, %s: %s" % (type(caught).__name__, caught), wasted)
             usage = response.cost + wasted
             if validate is None or validate(request, response.data):
-                write_atomically(path, json.dumps({CACHE_MARK: 1, "usage": usage, "data": response.data}))
+                try:
+                    write_atomically(path, json.dumps({CACHE_MARK: 1, "usage": usage, "data": response.data}))
+                except OSError as caught:  # the answer is still good: use it, uncached
+                    with self._hold_lock:
+                        first, self._cache_failure_shown = not self._cache_failure_shown, True
+                    if first:
+                        log("  cannot write the answer cache (%s); answers are used but not kept" % caught)
             return response.data, usage, False
         raise BackendError(str(error), wasted)
 

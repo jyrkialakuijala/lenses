@@ -24,7 +24,8 @@ MUTATIONS = [
     ("src/lenses/rng.py", "_rotl((s[1] * 5) & _MASK, 7)", "_rotl((s[1] * 5) & _MASK, 8)", "xoshiro256** output"),
     ("src/lenses/snapshot.py", 'lines = text.replace("\\r\\n", "\\n").split("\\n")', "lines = text.splitlines()",
      "line splitting"),
-    ("src/lenses/snapshot.py", "if os.path.islink(full):", "if False:", "symbolic links are skipped"),
+    ("src/lenses/snapshot.py", 'if os.path.islink(full):\n                skipped.append((path, "symbolic link"))',
+     'if False:\n                skipped.append((path, "symbolic link"))', "symbolic links are skipped"),
     ("src/lenses/cli.py", "call_budget=arguments.call_budget, effort=arguments.effort,\n                                  timeout_seconds=arguments.call_seconds)",
      "call_budget=arguments.call_budget, effort=arguments.effort)", "the review passes --call-seconds on"),
     ("src/lenses/snapshot.py", "if path.startswith(runs) and runs:", "if False:",
@@ -55,14 +56,46 @@ MUTATIONS = [
      "usage of failed calls"),
     ("src/lenses/calls.py", "if wait is not None and limited < RATE_LIMIT_ATTEMPTS:", "if False:",
      "waiting for a rate limit"),
-    ("src/lenses/todo.py", 'raise QueueError("no open item has the id %s" % item_id)', "pass",
-     "unknown item ids are refused"),
-    ("src/lenses/todo.py", "if force:\n            return", "if True:\n            return",
+    ("src/lenses/todo.py", "        if force:\n            return item_id  # an item",
+     "        if True:\n            return item_id  # an item", "unknown item ids are refused"),
+    ("src/lenses/todo.py", "if force:\n            return\n        now", "if True:\n            return\n        now",
      "only the holder finishes a claim"),
+    ("src/lenses/todo.py", 'now - claim["time"] > claim.get("lease", LEASE_SECONDS)',
+     'now - claim["time"] > LEASE_SECONDS', "a lease belongs to its claim"),
+    ("src/lenses/todo.py", "if stands_for == item_id and other in claims]",
+     "if other == item_id and other in claims]", "claims follow an item that became a duplicate"),
+    ("src/lenses/todo.py", "if not early and not self._planned():", "if False:",
+     "an unfinished review hands out items only when asked"),
+    ("src/lenses/todo.py", 'or claim["agent"] != agent:', 'or claim["agent"] != agent or self._expired(claim, now):',
+     "a late holder keeps an item nobody took"),
+    ("src/lenses/run.py", '"planned": planned,', '"planned": True,', "an interrupted review is not planned"),
+    ("src/lenses/calls.py", "rate_limit_wait(caught.provider_text, limited)", "rate_limit_wait(str(caught), limited)",
+     "the model's words are not read as a rate limit"),
+    ("src/lenses/calls.py", "except OSError as caught:  # the answer is still good",
+     "except ZeroDivisionError as caught:  #", "an answer survives a cache that cannot be written"),
+    ("src/lenses/calls.py",
+     'raise BackendError("internal error, %s: %s" % (type(caught).__name__, caught), wasted)',
+     "error = caught\n                attempts += 1\n                continue", "a defect in a backend is not asked again"),
+    ("src/lenses/backends/pi_cli.py", 'if not isinstance(event, dict) or event.get("type") != "message_end":',
+     'if event.get("type") != "message_end":', "pi output lines that are JSON but no object"),
+    ("src/lenses/snapshot.py", "max(map(len, lines)) > budget // 2]", "max(map(len, lines)) > budget * 10 ** 9]",
+     "no listing for a file with a very long line"),
+    ("src/lenses/snapshot.py", "if os.path.normpath(full) not in wanted:", "if False:",
+     "the project copy keeps nothing of an earlier state"),
+    ("src/lenses/cli.py", "    check_run_identity(arguments.run, snapshot)\n", "",
+     "nothing is written into a run directory of another project state"),
+    ("src/lenses/cli.py", "        protect_state_directory(arguments.run)", "        pass",
+     "a run directory inside the project ignores itself in git"),
+    ("src/lenses/panel.py", "if request.kind == \"names\" else axes_usable(data, count))",
+     "if request.kind == \"names\" else True)", "an unusable axes answer is not cached"),
+    ("src/lenses/panel.py", "experts = {number: kept[key] for number, key in keys.items() if key in kept}",
+     "experts = {}", "every usable bio is kept"),
+    ("src/lenses/embedding.py", "            converged = True\n", "", "clustering reports whether it settled"),
     ("src/lenses/todo.py", 'return FINISHED if all(state == "done" for state in states.values()) else WAITING',
      "return FINISHED", "waiting is told from finished"),
     ("src/lenses/todo.py", 'return " ".join(str(text).split())', "return str(text)", "markdown cannot be forged"),
-    ("src/lenses/todo.py", "_lock(lock, exclusive=True)", "pass", "the queue's lock"),
+    ("src/lenses/todo.py", "fcntl.flock(handle, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)", "pass",
+     "the queue's lock"),
     ("src/lenses/backends/claude_cli.py", '"--setting-sources", "",', '"--setting-sources", "user",',
      "experts run without user settings"),
     ("src/lenses/backends/claude_cli.py", '"Read,Grep,Glob" if request.tools else ""', '"Read,Grep,Glob,Bash"',
@@ -84,11 +117,39 @@ MUTATIONS = [
 ]
 
 
+def run_tests(work: str):
+    """(passed, the end of the output) for one run of the tests in `work`."""
+    # No compiled files are written or reused. A compiled file is taken as
+    # current when the source has the same size and the same second of last
+    # change, so a mutation of unchanged length that fails within a second
+    # would stay in force for every later run and make them all "caught".
+    environment = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    try:
+        done = subprocess.run([sys.executable, "-B", "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider"],
+                              cwd=work, capture_output=True, text=True, timeout=TIMEOUT, env=environment)
+    except subprocess.TimeoutExpired:
+        return False, "the tests did not finish in %.0f s" % TIMEOUT  # they hang: nobody would miss that
+    return done.returncode == 0, (done.stdout + done.stderr)[-1500:]
+
+
 def main() -> int:
-    work = tempfile.mkdtemp(prefix="lenses-mutation-")
+    with tempfile.TemporaryDirectory(prefix="lenses-mutation-") as work:  # removed on errors and interrupts too
+        return check(work)
+
+
+def check(work: str) -> int:
     for name in ("src", "tests", "pyproject.toml"):
         source = os.path.join(ROOT, name)
-        (shutil.copytree if os.path.isdir(source) else shutil.copy)(source, os.path.join(work, name))
+        if os.path.isdir(source):
+            shutil.copytree(source, os.path.join(work, name), ignore=shutil.ignore_patterns("__pycache__"))
+        else:
+            shutil.copy(source, os.path.join(work, name))
+    # Without this, a copy whose tests fail on their own would report every
+    # mutation as caught.
+    passed, output = run_tests(work)
+    if not passed:
+        print("The tests fail on the unmutated copy, so nothing can be concluded:\n%s" % output)
+        return 2
     survived, started, last = [], time.monotonic(), time.monotonic()
     for number, (path, old, new, what) in enumerate(MUTATIONS, 1):
         full = os.path.join(work, path)
@@ -98,15 +159,13 @@ def main() -> int:
             print("STALE  %s: the text to mutate occurs %d times in %s" % (what, original.count(old), path))
             survived.append(what)
             continue
-        with open(full, "w", encoding="utf-8") as handle:
-            handle.write(original.replace(old, new))
         try:
-            passed = subprocess.run([sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider"],
-                                    cwd=work, capture_output=True, text=True, timeout=TIMEOUT).returncode == 0
-        except subprocess.TimeoutExpired:
-            passed = False  # the tests hang: nobody would miss that
-        with open(full, "w", encoding="utf-8") as handle:
-            handle.write(original)
+            with open(full, "w", encoding="utf-8") as handle:
+                handle.write(original.replace(old, new))
+            passed, _ = run_tests(work)
+        finally:
+            with open(full, "w", encoding="utf-8") as handle:
+                handle.write(original)
         if passed:
             survived.append(what)
             print("SURVIVED  %s (%s)" % (what, path), flush=True)
@@ -116,7 +175,10 @@ def main() -> int:
             print("  %d of %d mutations, %.0f s spent, about %.0f s left, %d survived so far" % (
                 number, len(MUTATIONS), now - started,
                 (now - started) / number * (len(MUTATIONS) - number), len(survived)), flush=True)
-    shutil.rmtree(work)
+    passed, output = run_tests(work)
+    if not passed:  # a mutation was not undone: every result after it is void
+        print("The tests fail on the copy after all mutations were undone, so nothing can be concluded:\n%s" % output)
+        return 2
     print("%d of %d mutations were caught by the tests, %.0f s." % (
         len(MUTATIONS) - len(survived), len(MUTATIONS), time.monotonic() - started))
     return 1 if survived else 0

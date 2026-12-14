@@ -1,6 +1,6 @@
 [project]
 name = "lenses"
-version = "0.2.0"
+version = "0.2.1"
 description = "Many-viewpoint project review that produces a prioritized to-do graph for agents"
 readme = "README.md"
 license = "Apache-2.0"

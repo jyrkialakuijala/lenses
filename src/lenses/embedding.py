@@ -78,8 +78,10 @@ class BgeEmbedder:
                 try:
                     with np.load(path) as saved:
                         self._store = dict(zip(saved["keys"].tolist(), saved["vectors"]))
-                except (OSError, ValueError, KeyError):
-                    os.remove(path)  # unreadable: embed again
+                except (OSError, ValueError, KeyError) as error:
+                    log("  the embedding cache %s cannot be read (%s: %s); it is removed and every text "
+                        "is embedded again" % (path, type(error).__name__, error))
+                    os.remove(path)
         return self._store
 
     def _write_store(self) -> None:
@@ -167,7 +169,7 @@ def nearest(points: np.ndarray, centres: np.ndarray, chunk: int = 4096) -> tuple
 def spherical_kmeans(points: np.ndarray, count: int, rng, iterations: int = 40) -> tuple:
     """Cluster unit vectors by cosine into exactly `count` non-empty groups.
 
-    Returns (labels, centres). Initialization is k-means++: a point is
+    Returns (labels, centres, {"iterations", "converged"}). Initialization is k-means++: a point is
     drawn as the next centre with probability proportional to its squared
     Euclidean distance to the nearest centre so far, which for unit vectors
     is 2 (1 - cosine). An emptied cluster is reseeded with the point worst
@@ -194,7 +196,7 @@ def spherical_kmeans(points: np.ndarray, count: int, rng, iterations: int = 40) 
             log("  clustering: %d of %d starting centres chosen, %.0f s spent, about %.0f s left" % (
                 index + 1, count, now - started, (now - started) / (index + 1) * (count - index - 1)))
 
-    labels = None
+    labels, converged = None, False
     for iteration in range(iterations):
         new_labels, best = nearest(points, centres)
         sizes = np.bincount(new_labels, minlength=count)
@@ -206,6 +208,7 @@ def spherical_kmeans(points: np.ndarray, count: int, rng, iterations: int = 40) 
             new_labels[donor], best[donor] = empty, 1.0
             sizes[empty] = 1
         if labels is not None and np.array_equal(labels, new_labels):
+            converged = True
             break
         labels = new_labels
         sums = np.zeros_like(centres)
@@ -216,7 +219,9 @@ def spherical_kmeans(points: np.ndarray, count: int, rng, iterations: int = 40) 
             last = now
             log("  clustering: iteration %d of at most %d, %.0f s spent" % (
                 iteration + 1, iterations, now - started))
-    return labels, centres
+    if not converged:
+        log("  clustering stopped at its limit of %d iterations with labels still changing" % iterations)
+    return labels, centres, {"iterations": iteration + 1, "converged": converged}
 
 
 def spread_order(centres: np.ndarray) -> list:

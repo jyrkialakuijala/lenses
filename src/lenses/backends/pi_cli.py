@@ -73,9 +73,10 @@ class PiCli(CommandLineBackend):
                 event = json.loads(line)
             except ValueError:
                 continue
-            message = event.get("message") if isinstance(event, dict) else None
-            if event.get("type") != "message_end" or not isinstance(message, dict) \
-                    or message.get("role") != "assistant":
+            if not isinstance(event, dict) or event.get("type") != "message_end":
+                continue
+            message = event.get("message")
+            if not isinstance(message, dict) or message.get("role") != "assistant":
                 continue
             final = message
             try:
@@ -84,10 +85,11 @@ class PiCli(CommandLineBackend):
                 pass
         if final is None:
             raise BackendError("no answer from %s (exit %d): %s" % (
-                self.executable, status, (errors or output)[-300:].strip()), cost)
+                self.executable, status, (errors or output)[-300:].strip()), cost, errors[-300:])
         if final.get("stopReason") in ("error", "aborted"):
             raise BackendError("%s stopped with %s: %s" % (
-                self.executable, final["stopReason"], str(final.get("errorMessage", ""))[:300]), cost)
+                self.executable, final["stopReason"], str(final.get("errorMessage", ""))[:300]), cost,
+                str(final.get("errorMessage", ""))[:300])
         content = final.get("content")
         text = "".join(block.get("text", "") for block in content if isinstance(block, dict)
                        and block.get("type") == "text") if isinstance(content, list) else ""

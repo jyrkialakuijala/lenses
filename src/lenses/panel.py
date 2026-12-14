@@ -20,6 +20,7 @@ share is written once, at the top of the file. Experts are numbered so that
 every prefix of the list is spread out: the first 100 are a usable panel.
 """
 
+import hashlib
 import json
 import math
 import os
@@ -359,7 +360,7 @@ def cluster_candidates(vectors: np.ndarray, count: int, dimensions: int, rng) ->
     order, and per cluster its member indices, the most central first."""
     space = ReducedSpace(vectors, dimensions)
     points = space.project(vectors)
-    labels, centres = spherical_kmeans(points, count, rng)
+    labels, centres, clustering = spherical_kmeans(points, count, rng)
     order = spread_order(centres)
     groups, closeness = [], []
     for cluster in order:
@@ -368,7 +369,8 @@ def cluster_candidates(vectors: np.ndarray, count: int, dimensions: int, rng) ->
         ranked = np.argsort(-cosines)
         groups.append([int(m) for m in members[ranked]])
         closeness.append([float(c) for c in cosines[ranked]])
-    return {"space": space, "centres": centres[order], "groups": groups, "closeness": closeness}
+    return {"space": space, "centres": centres[order], "groups": groups, "closeness": closeness,
+            "clustering": clustering}
 
 
 def promote_required(design: list, groups: list, position: int, required: list, closeness: list) -> list:
@@ -434,6 +436,42 @@ def usable_bios(answer, wanted: set, embedder) -> dict:
     return usable
 
 
+def axes_usable(answer, count: int) -> bool:
+    """Whether an axes answer can carry `count` experts. Checked before the
+    answer is cached: a cached answer is replayed without a second look."""
+    try:
+        axes = clean_axes(answer)
+    except (RuntimeError, AttributeError, TypeError):
+        return False
+    return math.prod(len(axes[axis]) for axis in AXES) >= count
+
+
+def names_usable(answer, count: int, reserved=()) -> bool:
+    """Whether a names answer holds `count` distinct full names besides the reserved ones."""
+    names = set()
+    try:
+        for entry in answer.get("origins") or []:
+            family = {str(n).strip() for n in entry.get("family") or []} - {""}
+            for key in ("female_given", "male_given"):
+                given = {str(n).strip() for n in entry.get(key) or []} - {""}
+                if str(entry.get("origin", "")).strip():
+                    names.update("%s %s" % (g, f) for g in given for f in family)
+    except (AttributeError, TypeError):
+        return False
+    return len(names - set(reserved)) >= count
+
+
+def read_bios(path: str) -> dict:
+    """The bios kept from earlier runs, by the key of the expert they were written for."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            kept = json.load(handle)
+        return {key: bio for key, bio in kept.items()
+                if isinstance(bio, dict) and isinstance(bio.get("bio"), str) and isinstance(bio.get("title"), str)}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
 def generate_panel(topic: str, count: int, snapshot, backend, embedder, model: str, cache_directory: str,
                    parallel: int = 8, seed: int = 1, dimensions: int = 0,
                    name_origins: tuple = NAME_ORIGINS) -> dict:
@@ -446,16 +484,19 @@ def generate_panel(topic: str, count: int, snapshot, backend, embedder, model: s
     rng = Rng(seed)
     caller = Caller(backend, cache_directory, parallel)
     warnings = []
+    is_robot = [index % ROBOT_EVERY == ROBOT_EVERY - 1 for index in range(count)]
+    reserved = [expert["name"] for expert in pinned]
+    # An answer is cached only if the steps below can use it; otherwise the
+    # "run again" errors would come back from the cache on every run.
     answer, names_answer = caller.map(
         [axes_request(topic, brief, count, model), names_request(name_origins, count, model)],
         "designing the axes and names",
-        validate=lambda request, data: isinstance(
-            data.get("origins" if request.kind == "names" else "concerns"), list))
+        validate=lambda request, data: names_usable(data, count - sum(is_robot), reserved)
+        if request.kind == "names" else axes_usable(data, count))
     if answer is None or names_answer is None:
         raise RuntimeError("Could not design the axes or names: %s" % caller.failures[-1][1])
-    is_robot = [index % ROBOT_EVERY == ROBOT_EVERY - 1 for index in range(count)]
     human_names = iter(assign_names(names_answer, name_origins, count - sum(is_robot), rng.fork("names"),
-                                    reserved=[expert["name"] for expert in pinned]))
+                                    reserved=reserved))
     width = len(str(total))
     names, humans = [], 0
     for index, robot in enumerate(is_robot):
@@ -483,6 +524,9 @@ def generate_panel(topic: str, count: int, snapshot, backend, embedder, model: s
     dimensions = dimensions or default_dimensions(count)
     clustered = cluster_candidates(vectors, count, dimensions, rng.fork("clusters"))
     space, groups = clustered["space"], clustered["groups"]
+    if not clustered["clustering"]["converged"]:
+        warnings.append("the clustering did not settle within %d iterations; the groups are usable "
+                        "but not final" % clustered["clustering"]["iterations"])
     names_of_backgrounds = [value["name"].lower() for value in axes["backgrounds"]]
     required = [names_of_backgrounds.index(r["name"].lower()) for r in REQUIRED_BACKGROUNDS]
     lacking = promote_required(design, groups, AXES.index("backgrounds"), required, clustered["closeness"])
@@ -505,11 +549,21 @@ def generate_panel(topic: str, count: int, snapshot, backend, embedder, model: s
                 for number, expert in enumerate(pinned, 1)]
     assigned += [(number, candidates[group[0]], [candidates[m] for m in group[1:1 + ALSO_COVERS]],
                   names[number - 1 - len(pinned)]) for number, group in enumerate(groups, len(pinned) + 1)]
-    experts = {}
-    todo = assigned
-    # Only a complete, well-formed answer is cached. A partial one is used
-    # for what it holds, and the rest is asked for again, now and on a rerun.
+    # Every usable bio is kept on its own, under a key of the topic, the
+    # model and the expert it was written for, so a rerun asks only for the
+    # bios that are still missing, whatever batches they came in.
+    bios_path = os.path.join(cache_directory, "bios.json")
+    kept = read_bios(bios_path)
+
+    def bio_key(row) -> str:
+        return hashlib.sha256(json.dumps([topic, model, brief, row], sort_keys=True, default=str).encode()).hexdigest()
+
+    keys = {row[0]: bio_key(row) for row in assigned}
+    experts = {number: kept[key] for number, key in keys.items() if key in kept}
+    todo = [row for row in assigned if row[0] not in experts]
     for attempt in range(3):
+        if not todo:
+            break
         batches = [todo[i:i + BATCH] for i in range(0, len(todo), BATCH)]
         label = "writing bios" if attempt == 0 else "rewriting %d missing bios" % len(todo)
         answers = caller.map(
@@ -519,9 +573,12 @@ def generate_panel(topic: str, count: int, snapshot, backend, embedder, model: s
         for batch, result in zip(batches, answers):
             for number, bio in usable_bios(result, {row[0] for row in batch}, embedder).items():
                 experts.setdefault(number, bio)
+        kept.update((keys[number], bio) for number, bio in experts.items())
+        try:
+            write_atomically(bios_path, json.dumps(kept, sort_keys=True))
+        except OSError as error:
+            log("  cannot keep the bios in %s: %s" % (bios_path, error))
         todo = [row for row in assigned if row[0] not in experts]
-        if not todo:
-            break
     if todo:
         raise RuntimeError("%d of %d bios could not be written (first missing: expert %d). The bios that "
                            "were written are kept; run again to ask for the rest. Last error: %s" % (
@@ -559,7 +616,8 @@ def generate_panel(topic: str, count: int, snapshot, backend, embedder, model: s
             "hobby_domain": hobby_domain, "round_trip": round_trip,
             # Robots are written without a hobby, which moves them in the space.
             "round_trip_people": float(np.mean(home[human])) if human.any() else 0.0,
-            "nearest": nearest_neighbours(clustered_vectors), "warnings": warnings}
+            "nearest": nearest_neighbours(clustered_vectors), "warnings": warnings,
+            "clustering": clustered["clustering"]}
 
 
 def nearest_neighbours(vectors: np.ndarray, chunk: int = 2048) -> dict:

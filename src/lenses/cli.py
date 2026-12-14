@@ -97,7 +97,7 @@ def inside(path: str, root: str):
 
 def command_review(arguments) -> int:
     from .experts import panel_experts, taxonomy_experts
-    from .run import Settings, review_project
+    from .run import Settings, check_run_identity, review_project
 
     project = os.path.abspath(arguments.project)
     exclude = list(arguments.exclude)
@@ -123,6 +123,11 @@ def command_review(arguments) -> int:
     if not snapshot.files:
         raise SystemExit("No readable text files in %s" % arguments.project)
     os.makedirs(arguments.run, exist_ok=True)
+    # Before anything in the run directory is changed: it may hold another
+    # state of the project, and then nothing of it may be overwritten.
+    check_run_identity(arguments.run, snapshot)
+    if run_inside:  # it holds a copy of the project and model output: keep it out of commits
+        protect_state_directory(arguments.run)
     # Experts work in a copy that holds exactly the snapshot, so their file
     # tools cannot read excluded or ignored files and see no later edits.
     workplace = snapshot.materialise(os.path.join(arguments.run, "snapshot"))
@@ -136,7 +141,7 @@ def command_review(arguments) -> int:
         verify=not arguments.no_verify, canaries=arguments.canaries)
     provenance = dict(source, lenses_version=__version__, project=project, exclude=exclude,
                       scope_chars=arguments.scope_chars, backend=backend.describe(),
-                      skipped_files=len(snapshot.skipped))
+                      skipped_files=len(snapshot.skipped), unlisted_files=len(snapshot.unlisted))
     result = review_project(snapshot, experts, backend, settings, arguments.run, provenance)
     report = result["report"]
     print("Wrote %s and %s" % (os.path.join(arguments.run, "todo.md"),
@@ -230,7 +235,7 @@ def command_panel(argv) -> int:
 def command_next(arguments) -> int:
     from .todo import FINISHED, WAITING, Queue
 
-    item = Queue(arguments.run, arguments.lease).next(arguments.agent)
+    item = Queue(arguments.run, arguments.lease).next(arguments.agent, arguments.early)
     if item == WAITING:
         print(json.dumps({"state": "waiting", "reason": "open items wait on work that others hold"}))
         return 2
@@ -251,21 +256,21 @@ def command_renew(arguments) -> int:
 def command_done(arguments) -> int:
     from .todo import Queue
 
-    Queue(arguments.run, arguments.lease).finish(arguments.item, arguments.agent, arguments.note, arguments.force)
+    Queue(arguments.run).finish(arguments.item, arguments.agent, arguments.note, arguments.force)
     return 0
 
 
 def command_release(arguments) -> int:
     from .todo import Queue
 
-    Queue(arguments.run, arguments.lease).release(arguments.item, arguments.agent, arguments.force)
+    Queue(arguments.run).release(arguments.item, arguments.agent, arguments.force)
     return 0
 
 
 def command_status(arguments) -> int:
     from .todo import Queue
 
-    print(json.dumps(Queue(arguments.run, arguments.lease).status()))
+    print(json.dumps(Queue(arguments.run).status()))
     return 0
 
 
@@ -316,20 +321,23 @@ def main(argv=None) -> int:
     review.add_argument("--no-verify", action="store_true", help="skip verification of new problems")
     review.set_defaults(run_command=command_review)
 
-    def queue_command(name, text, item=False, agent=True):
+    def queue_command(name, text, item=False, agent=True, lease=False):
         command = commands.add_parser(name, help=text)
         command.add_argument("run")
         if item:
             command.add_argument("item")
         if agent:
             command.add_argument("--agent", required=True)
-        command.add_argument("--lease", type=not_negative, default=3600.0,
-                             help="seconds a claim lasts without renewal")
+        if lease:  # stored with the claim: one agent's lease never shortens another's
+            command.add_argument("--lease", type=not_negative, default=3600.0,
+                                 help="seconds this claim lasts without renewal")
         return command
 
-    take = queue_command("next", "claim the best open item; prints it as JSON")
+    take = queue_command("next", "claim the best open item; prints it as JSON", lease=True)
+    take.add_argument("--early", action="store_true",
+                      help="take items of a review that has not finished: no order or duplicate marks yet")
     take.set_defaults(run_command=command_next)
-    renew = queue_command("renew", "extend your claim on an item", item=True)
+    renew = queue_command("renew", "extend your claim on an item", item=True, lease=True)
     renew.set_defaults(run_command=command_renew)
     done = queue_command("done", "mark an item you hold as done", item=True)
     done.add_argument("--note", default="")
