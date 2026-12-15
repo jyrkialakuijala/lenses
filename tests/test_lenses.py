@@ -1565,3 +1565,89 @@ def test_reminders_command_gives_a_named_agent_the_same_hand(capsys):
     assert more.count("\n- ") == 10 and "Anti-patterns and traps" in more and len(more) > 5 * len(first)
     assert cli.main(["reminders", "--agent", "worker-2"]) == 0
     assert capsys.readouterr().out != first
+
+
+# ---------------------------------------------------------------- domains a user adds
+
+
+class DomainWriter:
+    """Answers the three kinds of request that writing a domain makes."""
+
+    def __init__(self):
+        self.kinds = []
+
+    def call(self, request):
+        self.kinds.append(request.kind)
+        if request.kind == "library-categories":
+            return Response({"categories": [
+                {"id": "Dose Response", "name": "Dose and response", "scope": "thresholds, curves, potency"},
+                {"id": "kinetics", "name": "Toxicokinetics", "scope": "absorption, clearance, half-life"},
+                {"id": "kinetics", "name": "A repeated identifier", "scope": "left out"},
+                {"id": "testing", "name": "Test methods", "scope": "assays, guidelines, controls"}]})
+        if request.kind == "library":
+            category = request.meta["category"]
+            text = " ".join(["word"] * 30)
+            return Response({"entries": [{"name": "%s entry %d" % (category, n), "description": text}
+                                         for n in range(10)]})
+        assert request.kind == "library-check"
+        category = request.meta["category"]
+        return Response({"corrections": [{"name": "%s entry 0" % category, "error": "a wrong number",
+                                          "description": " ".join(["corrected"] * 30)}]})
+
+
+def test_a_user_adds_a_domain_and_deals_it(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("LENSES_LIBRARY", str(tmp_path / "library"))
+    writer = DomainWriter()
+    monkeypatch.setattr(cli, "make_backend", lambda name, directory, model, **options: (writer, "m"))
+    monkeypatch.setattr(cli, "domain_embedder", lambda state: None)
+    assert toolkit.domains() == {} and cli.main(["domains"]) == 0
+    assert "No domains" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="cannot name a domain"):
+        cli.main(["domain", "physics"])  # --also physics means the laws that ship with lenses
+    with pytest.raises(SystemExit):
+        cli.main(["reminders", "--also", "toxicology"])  # not added yet
+
+    assert cli.main(["domain", "toxicology", "--categories", "3"]) == 0
+    assert writer.kinds.count("library") == 3 and writer.kinds.count("library-check") == 3
+    written = json.loads((tmp_path / "library" / "toxicology.json").read_text())
+    assert written["title"] == "Toxicology" and written["topic"] == "toxicology"
+    assert [c["id"] for c in written["categories"]] == ["dose-response", "kinetics", "testing"]
+    assert all(len(c["entries"]) == 10 for c in written["categories"])
+    assert written["categories"][0]["entries"][0]["description"].startswith("corrected")  # the check's correction
+    assert written["categories"][0]["entries"][1]["description"].startswith("word")
+    assert toolkit.domains()["toxicology"]["entries"] == 30
+    capsys.readouterr()
+    assert cli.main(["domains"]) == 0
+    assert "toxicology" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="--replace"):
+        cli.main(["domain", "toxicology", "--categories", "3"])
+    calls = len(writer.kinds)
+    assert cli.main(["domain", "toxicology", "--categories", "3", "--replace"]) == 0
+    assert len(writer.kinds) == calls  # every answer came from the domain's cache
+
+    assert cli.main(["reminders", "--agent", "a", "--also", "toxicology"]) == 0
+    hand = capsys.readouterr().out
+    assert "\nToxicology\n" in hand and hand.count("\n- ") == 8  # 3 algorithms, 3 gems, 2 of the domain
+    experts = synthetic_experts(2, 2)
+    equipped, given = toolkit.equip(experts, 3, Rng(1), also=["toxicology"])
+    assert sum(identity.startswith("toxicology:") for identity in given[experts[0].id]) == 2
+    assert "Toxicology" in equipped[0].reminders
+
+    (tmp_path / "library" / "damaged.json").write_text("{not json")
+    assert set(toolkit.domains()) == {"toxicology"}  # a damaged file is left out, and said so
+    assert "damaged.json cannot be read" in capsys.readouterr().err
+
+
+def test_a_domain_that_cannot_be_filled_is_not_written(tmp_path, monkeypatch):
+    monkeypatch.setenv("LENSES_LIBRARY", str(tmp_path / "library"))
+
+    class Thin(DomainWriter):
+        def call(self, request):
+            if request.kind == "library":
+                return Response({"entries": [{"name": "only one", "description": " ".join(["word"] * 30)}]})
+            return super().call(request)
+    monkeypatch.setattr(cli, "make_backend", lambda name, directory, model, **options: (Thin(), "m"))
+    monkeypatch.setattr(cli, "domain_embedder", lambda state: None)
+    with pytest.raises(SystemExit, match="still short of entries"):
+        cli.main(["domain", "cosmology", "--categories", "3"])
+    assert not (tmp_path / "library" / "cosmology.json").exists()

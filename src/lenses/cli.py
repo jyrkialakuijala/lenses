@@ -54,13 +54,17 @@ def gem_languages(text: str) -> list:
 ALSO = ("traps", "performance", "physics", "learning", "full")
 ALSO_HELP = ("more reminders, separated by commas: traps (anti-patterns), performance (rules of thumb), "
              "physics (laws), learning (machine learning methods), each one fewer than --toolkit; and full, "
-             "for the full description of each algorithm (default: none)")
+             "for the full description of each algorithm; and any domain added with `lenses domain` "
+             "(default: none)")
 
 
 def also_kinds(text: str) -> list:
+    from .toolkit import domains
+
     names = [name.strip().lower() for name in text.split(",") if name.strip()]
-    if len(set(names)) != len(names) or any(name not in ALSO for name in names):
-        raise argparse.ArgumentTypeError("give some of %s, separated by commas" % ", ".join(ALSO))
+    known = list(ALSO) + list(domains())
+    if len(set(names)) != len(names) or any(name not in known for name in names):
+        raise argparse.ArgumentTypeError("give some of %s, separated by commas" % ", ".join(known))
     return names
 
 
@@ -313,6 +317,70 @@ def command_status(arguments) -> int:
     return 0
 
 
+def domain_embedder(state: str):
+    """The embedder that finds entries saying the same in other words, or
+    None where the embeddings extra is not installed."""
+    import importlib.util
+
+    if any(importlib.util.find_spec(module) is None for module in ("numpy", "sentence_transformers")):
+        return None
+    from .embedding import BgeEmbedder
+    return BgeEmbedder(state)
+
+
+def command_domain(arguments) -> int:
+    """lenses domain "toxicology": add a domain to the user's library."""
+    from .calls import Caller, write_atomically
+    from .library_builder import DOMAIN_ENTRY, DOMAIN_FILL_SYSTEM, fill_kind, propose_categories, slug
+    from .toolkit import domains, domains_directory, usable_domain_name
+
+    name = arguments.name or slug(arguments.topic)
+    if not usable_domain_name(name):
+        raise SystemExit("lenses: %r cannot name a domain (lowercase letters, digits and hyphens; not a word "
+                         "that --also already uses): give another with --name" % name)
+    directory = domains_directory()
+    path = os.path.join(directory, name + ".json")
+    if name in domains() and not arguments.replace:
+        raise SystemExit("lenses: the domain %s exists (%s); --replace writes it again" % (name, path))
+    state = os.path.join(directory, ".state", name)
+    os.makedirs(state, exist_ok=True)
+    backend, model = make_backend(arguments.backend, state, arguments.model,
+                                  timeout_seconds=arguments.call_seconds)
+    caller = Caller(backend, os.path.join(state, "cache"), arguments.parallel)
+    embedder = domain_embedder(state)
+    if embedder is None:
+        print("Without the embeddings extra, repeated entries are found by their names only.")
+    try:
+        categories = propose_categories(caller, model, arguments.topic, arguments.categories)
+        print("%d categories: %s" % (len(categories), "; ".join(c["name"] for c in categories)), flush=True)
+        title = arguments.topic[:1].upper() + arguments.topic[1:]
+        out = fill_kind(caller, model, name, title, DOMAIN_ENTRY, categories, embedder, system=DOMAIN_FILL_SYSTEM)
+    except KeyboardInterrupt:
+        print("Interrupted. The answers so far are kept in %s; the same command carries on from them." % state,
+              file=sys.stderr)
+        return 130
+    except RuntimeError as error:
+        raise SystemExit("lenses: %s" % error)
+    out["topic"] = arguments.topic
+    write_atomically(path, json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+    print("Wrote %d entries in %d categories to %s (usage %.2f API-equivalent USD)." % (
+        sum(len(c["entries"]) for c in out["categories"]), len(out["categories"]), path, caller.usage_total))
+    print("To deal them to the experts of a review: lenses review PROJECT --run RUN_DIRECTORY --also %s" % name)
+    return 0
+
+
+def command_domains(arguments) -> int:
+    from .toolkit import domains, domains_directory
+
+    found = domains()
+    if not found:
+        print("No domains in %s. Add one with: lenses domain \"toxicology\"" % domains_directory())
+    for name, domain in found.items():
+        print("%-24s %5d entries in %3d categories  %s" % (
+            name, domain["entries"], domain["categories"], domain["path"]))
+    return 0
+
+
 def command_reminders(arguments) -> int:
     import time
 
@@ -411,6 +479,20 @@ def main(argv=None) -> int:
     status = queue_command("status", "count open, claimed and done items", agent=False)
     status.set_defaults(run_command=command_status)
 
+    domain = commands.add_parser(
+        "domain", help="add a field of knowledge (toxicology, cosmology, ...) to your library of reminders")
+    domain.add_argument("topic", help="the field, in a few words")
+    domain.add_argument("--name", default="", help="the word for --also (default: made from the topic)")
+    domain.add_argument("--categories", type=positive, default=50, help="categories, ten entries each")
+    domain.add_argument("--replace", action="store_true", help="write a domain that exists again")
+    domain.add_argument("--backend", default="claude", choices=BACKENDS)
+    domain.add_argument("--model", default=None)
+    domain.add_argument("--parallel", type=positive, default=8)
+    domain.add_argument("--call-seconds", type=positive, default=900)
+    domain.set_defaults(run_command=command_domain, run="")
+    listing = commands.add_parser("domains", help="list the domains you added")
+    listing.set_defaults(run_command=command_domains, run="")
+
     remind = commands.add_parser("reminders", help="print a few algorithms and coding gems for a coding agent")
     remind.add_argument("--agent", default="",
                         help="the same name gets the same reminders (default: different ones every time)")
@@ -428,7 +510,7 @@ def main(argv=None) -> int:
         print("lenses: %s" % error, file=sys.stderr)
         return 1
     except FileNotFoundError as error:
-        if arguments.command == "review":
+        if arguments.command in ("review", "domain", "domains", "reminders"):
             raise
         print("lenses: %s is not a finished or running review: %s" % (arguments.run, error), file=sys.stderr)
         return 1

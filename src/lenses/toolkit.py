@@ -21,6 +21,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import sys
 
 LIBRARY = os.path.join(os.path.dirname(__file__), "library")
 KINDS = (("algorithms", "Algorithms and approaches"), ("anti_patterns", "Anti-patterns and traps"),
@@ -46,17 +47,60 @@ DEFAULT_LANGUAGES = ("python",)
 EXTRAS = {"traps": "anti_patterns", "performance": "performance_rules", "physics": "physics_laws",
           "learning": "machine_learning"}
 FULL = "full"  # asks for the full description of each algorithm, not only its summary
+# Names a user's domain cannot take: they mean something else on the command line or as a file.
+RESERVED = set(EXTRAS) | set(EXTRAS.values()) | {FULL, "algorithms", "categories", "source_categories",
+                                               "source_tricks", "algorithm_details", "auto", "none"}
 
 HEADING = "WHAT YOU HAVE FRESH IN MIND"
 FOR_REVIEW = """You went through these again recently and know them well. They are part of how you look at this scope, not a checklist: where one sharpens a suspicion that belongs to your viewpoint, use it; where none applies, ignore them. A project is not at fault for not using an algorithm or a gem, nor for being written in another language than the examples; an anti-pattern counts only where you find it in the files, with a concrete case in which it fails."""
 FOR_CODING = """You went through these again recently and know them well. They are tools at hand, not requirements: use one where it solves the problem in front of you better than the obvious way, in the language of the project, and leave the others alone."""
 
 
+def domains_directory() -> str:
+    """Where the domains a user added are kept: one JSON file each."""
+    return os.environ.get("LENSES_LIBRARY") or os.path.join(os.path.expanduser("~"), ".lenses", "library")
+
+
+def domains() -> dict:
+    """name -> {"path", "title", "entries", "categories"} of the domains a
+    user added with `lenses domain`. A file that cannot be read is skipped
+    with a warning, so that one damaged file does not stop every review."""
+    found, directory = {}, domains_directory()
+    if not os.path.isdir(directory):
+        return found
+    for file_name in sorted(os.listdir(directory)):
+        name, extension = os.path.splitext(file_name)
+        path = os.path.join(directory, file_name)
+        if extension != ".json" or not usable_domain_name(name):
+            continue
+        try:
+            with open(path, encoding="utf-8") as handle:
+                content = json.load(handle)
+            found[name] = {"path": path, "title": str(content["title"]), "categories": len(content["categories"]),
+                           "entries": sum(len(category["entries"]) for category in content["categories"])}
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            print("lenses: the domain file %s cannot be read and is left out (%s: %s)" % (
+                path, type(error).__name__, error), file=sys.stderr)
+    return found
+
+
+def usable_domain_name(name: str) -> bool:
+    """A domain's name is its file name and its word on the command line."""
+    return (bool(name) and name == name.lower() and name.replace("-", "").isalnum()
+            and name not in RESERVED and not name.endswith("_gems"))
+
+
+def all_kinds() -> list:
+    """(kind, title) of the kinds that ship with lenses, then of the user's domains."""
+    return list(KINDS) + [(name, domain["title"]) for name, domain in domains().items()]
+
+
 def load_library() -> dict:
     """kind -> list of entries {id, name, description, category, category_name}."""
-    library = {}
-    for kind, _ in KINDS:
-        with open(os.path.join(LIBRARY, kind + ".json"), encoding="utf-8") as handle:
+    library, added = {}, domains()
+    for kind, _ in all_kinds():
+        path = added[kind]["path"] if kind in added else os.path.join(LIBRARY, kind + ".json")
+        with open(path, encoding="utf-8") as handle:
             content = json.load(handle)
         library[kind] = [dict(entry, category=category["id"], category_name=category["name"], kind=kind,
                               language=category.get("language", ""))
@@ -76,7 +120,8 @@ def load_library() -> dict:
 
 def library_hash() -> str:
     digest = hashlib.sha256()
-    for path in [os.path.join(LIBRARY, kind + ".json") for kind, _ in KINDS] + [DETAILS, FROM_SOURCE]:
+    paths = [os.path.join(LIBRARY, kind + ".json") for kind, _ in KINDS] + [DETAILS, FROM_SOURCE]
+    for path in paths + [domain["path"] for domain in domains().values()]:
         if os.path.exists(path):
             with open(path, "rb") as handle:
                 digest.update(handle.read())
@@ -117,7 +162,7 @@ def shown(entry: dict, full: bool = False) -> str:
 def reminder_text(hands: dict, introduction: str = FOR_REVIEW, full: bool = False) -> str:
     """`hands`: kind -> entries; the block that goes into a prompt."""
     parts = [HEADING + "\n" + introduction]
-    for kind, title in KINDS:
+    for kind, title in all_kinds():
         if hands.get(kind):
             parts.append(title + "\n" + "\n".join(shown(entry, full) for entry in hands[kind]))
     return "\n\n".join(parts)
@@ -143,12 +188,13 @@ def counts(count: int, languages, also=()) -> dict:
     """How many entries of each kind one agent gets: `count` algorithms;
     `count` gems when one language is chosen, and one fewer of each language
     when several are; one fewer than `count` of each kind named in `also`
-    (see EXTRAS). Never fewer than one of a kind."""
+    (see EXTRAS; or the name of a domain the user added). Never fewer than
+    one of a kind."""
     fewer = max(1, count - 1)
     numbers = {"algorithms": count}
     for name in also:
-        if name in EXTRAS:
-            numbers[EXTRAS[name]] = fewer
+        if name != FULL:  # a kind that ships with lenses, or a domain the user added, under its own name
+            numbers[EXTRAS.get(name, name)] = fewer
     for language in languages:
         numbers[language + "_gems"] = count if len(languages) == 1 else fewer
     return numbers
@@ -162,7 +208,7 @@ def equip(experts: list, count: int, rng, library: dict = None, languages=DEFAUL
         return list(experts), {}
     library = chosen(load_library() if library is None else library, languages)
     numbers = counts(count, languages, also)
-    kinds = [kind for kind, _ in KINDS if kind in numbers]
+    kinds = [kind for kind in library if kind in numbers]
     order = sorted(range(len(experts)), key=lambda index: experts[index].id)
     hands = [{} for _ in experts]
     for kind in kinds:
@@ -183,4 +229,4 @@ def hand_for(label: str, count: int, library: dict = None, languages=DEFAULT_LAN
     numbers = counts(count, languages, also)
     rng = Rng(int.from_bytes(hashlib.sha256(label.encode()).digest()[:8], "little"))
     return {kind: deal(library[kind], 1, numbers[kind], rng.fork("toolkit:" + kind))[0]
-            for kind, _ in KINDS if kind in numbers}
+            for kind in library if kind in numbers}

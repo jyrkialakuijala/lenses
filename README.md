@@ -185,6 +185,27 @@ So the default costs nothing measurable there, everything at once does,
 and two seeds on one small project show no gain from either: whether the
 reminders help on a larger project is not known.
 
+### Adding a field of your own
+
+    lenses domain "toxicology"                  # 50 categories, 500 entries, about ten minutes
+    lenses domain "materials science" --name materials --categories 30
+    lenses domains                              # what you have added
+    lenses review . --run runs/name --also toxicology,materials
+
+`lenses domain` writes a field of knowledge into your own library the way
+the built-in kinds were written: a model divides the field into
+categories (foundations, laws and standard models, methods and
+instruments, applied branches, measures, characteristic mistakes), writes
+ten entries for each, replaces entries that say the same as another, and a
+second call checks every category for errors of fact. Each entry is a
+law, method, concept, standard result, rule of thumb or characteristic
+mistake in two or three sentences. The file goes to `~/.lenses/library/`
+(or the directory named by `LENSES_LIBRARY`), so every project can use it;
+`--also NAME` then deals two of its entries to each expert. Interrupted,
+the same command carries on from the answers it has. With the
+`embeddings` extra installed, repeated entries are found by meaning;
+without it, by name only.
+
 A coding agent can ask for a hand of its own before it starts on an item:
 
     lenses reminders --agent worker-1 --gems rust --also traps,performance,full
