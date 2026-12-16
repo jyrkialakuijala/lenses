@@ -19,7 +19,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "src"))
 
-from lenses.calls import Caller, log
+from lenses.calls import Caller, log, write_atomically
 from lenses.cli import BACKENDS, make_backend
 from lenses.requests import Request, object_schema
 
@@ -109,13 +109,18 @@ def main() -> None:
         for (category, entries), answer in zip(jobs, answers):
             by_name = {e["name"]: e for e in entries}
             for given in (answer or {}).get("entries") or []:
+                if not isinstance(given, dict):
+                    continue
                 entry = by_name.get(given.get("name"))
-                text = str(given.get("detail", "")).strip()
+                text = str(given.get("detail") or "").strip()
                 if entry is None or not WORDS_LEAST <= words(text) <= WORDS_MOST:
                     continue
                 payoff = given.get("payoff")
-                details[entry["id"]] = {"detail": text,
-                                        "payoff": payoff if isinstance(payoff, int) and 1 <= payoff <= 5 else 3}
+                details[entry["id"]] = {
+                    "detail": text,
+                    "payoff": payoff if isinstance(payoff, int) and not isinstance(payoff, bool) and 1 <= payoff <= 5
+                    else 3,
+                }
         total = sum(len(c["entries"]) for c in categories)
         log("details after pass %d: %d of %d, %.0f s spent" % (
             attempt + 1, len(details), total, time.monotonic() - started))
@@ -131,8 +136,10 @@ def main() -> None:
             raise SystemExit("the check of %s failed" % category["id"])
         by_name = {e["name"]: e for e in entries}
         for correction in answer.get("corrections") or []:
+            if not isinstance(correction, dict):
+                continue
             entry = by_name.get(correction.get("name"))
-            text = str(correction.get("detail", "")).strip()
+            text = str(correction.get("detail") or "").strip()
             if entry is None:
                 log("  a correction names no entry of %s: %s" % (category["id"], correction.get("name")))
             elif not WORDS_LEAST <= words(text) <= WORDS_MOST:
@@ -153,9 +160,8 @@ def main() -> None:
         corrected += 1
 
     path = os.path.join(LIBRARY, "algorithm_details.json")
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump({"model": model, "details": details}, handle, indent=1, ensure_ascii=False, sort_keys=True)
-        handle.write("\n")
+    write_atomically(path, json.dumps({"model": model, "details": details}, indent=1, ensure_ascii=False,
+                                      sort_keys=True) + "\n")
     lengths = sorted(words(d["detail"]) for d in details.values())
     log("Wrote %s: %d descriptions, %d corrected by the check; words: median %d, longest %d; %.0f s spent" % (
         path, len(details), corrected, lengths[len(lengths) // 2], lengths[-1], time.monotonic() - started))
@@ -173,8 +179,7 @@ def main() -> None:
             lines += ["### %s" % entry["name"], "", "*%s.* %s" % (category["name"], entry["description"]), "",
                       "```text", details[entry["id"]]["detail"], "```", ""]
     document = os.path.join(HERE, "..", "docs", "algorithms.md")
-    with open(document, "w", encoding="utf-8") as handle:
-        handle.write("\n".join(lines))
+    write_atomically(document, "\n".join(lines))
     log("Wrote %s" % document)
     if caller.failures:
         log("%d calls failed; first: %s" % (len(caller.failures), caller.failures[0][1]))

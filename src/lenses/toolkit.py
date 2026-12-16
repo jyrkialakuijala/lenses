@@ -21,6 +21,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import re
 import sys
 
 LIBRARY = os.path.join(os.path.dirname(__file__), "library")
@@ -76,8 +77,23 @@ def domains() -> dict:
         try:
             with open(path, encoding="utf-8") as handle:
                 content = json.load(handle)
-            found[name] = {"path": path, "title": str(content["title"]), "categories": len(content["categories"]),
-                           "entries": sum(len(category["entries"]) for category in content["categories"])}
+            categories = content["categories"]
+            if not isinstance(content.get("title"), str) or not isinstance(categories, list) or not categories:
+                raise ValueError("missing title or categories")
+            total_entries = 0
+            for category in categories:
+                entries = category["entries"]
+                if not isinstance(category.get("id"), str) or not isinstance(category.get("name"), str) \
+                        or not isinstance(entries, list) or not entries:
+                    raise ValueError("malformed category")
+                for entry in entries:
+                    if not isinstance(entry, dict) or not all(
+                            isinstance(entry.get(key), str) and entry[key].strip()
+                            for key in ("id", "name", "description")):
+                        raise ValueError("malformed entry")
+                total_entries += len(entries)
+            found[name] = {"path": path, "title": content["title"], "categories": len(categories),
+                           "entries": total_entries}
         except (OSError, ValueError, KeyError, TypeError) as error:
             print("lenses: the domain file %s cannot be read and is left out (%s: %s)" % (
                 path, type(error).__name__, error), file=sys.stderr)
@@ -86,7 +102,7 @@ def domains() -> dict:
 
 def usable_domain_name(name: str) -> bool:
     """A domain's name is its file name and its word on the command line."""
-    return (bool(name) and name == name.lower() and name.replace("-", "").isalnum()
+    return (bool(re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name))
             and name not in RESERVED and not name.endswith("_gems"))
 
 
@@ -131,6 +147,10 @@ def library_hash() -> str:
 def deal(entries: list, hands: int, count: int, rng) -> list:
     """`hands` lists of `count` entries. The pack is shuffled and dealt out;
     an entry whose category a hand already holds waits for the next hand."""
+    if count < 0:
+        raise ValueError("count must be 0 or more")
+    if count == 0:
+        return [[] for _ in range(hands)]
     if count > len({entry["category"] for entry in entries}):
         raise ValueError("a hand of %d needs %d categories" % (count, count))
     pack, dealt = [], []
@@ -144,7 +164,8 @@ def deal(entries: list, hands: int, count: int, rng) -> list:
                 pack = [e for e in pack if e not in hand] + [e for e in pack if e in hand]
             entry = pack.pop(0)
             if any(entry["category"] == held["category"] for held in hand):
-                waiting.append(entry)
+                if entry not in waiting:
+                    waiting.append(entry)
             else:
                 hand.append(entry)
         pack = waiting + pack
@@ -212,12 +233,15 @@ def equip(experts: list, count: int, rng, library: dict = None, languages=DEFAUL
     order = sorted(range(len(experts)), key=lambda index: experts[index].id)
     hands = [{} for _ in experts]
     for kind in kinds:
-        dealt = deal(library[kind], len(experts), numbers[kind], rng.fork("toolkit:" + kind))
+        available = len({entry["category"] for entry in library[kind]})
+        if not available:
+            continue
+        dealt = deal(library[kind], len(experts), min(numbers[kind], available), rng.fork("toolkit:" + kind))
         for index, hand in zip(order, dealt):
             hands[index][kind] = hand
     equipped = [dataclasses.replace(expert, reminders=reminder_text(hand, full=FULL in also))
                 for expert, hand in zip(experts, hands)]
-    given = {expert.id: ["%s:%s" % (kind, entry["id"]) for kind in kinds for entry in hand[kind]]
+    given = {expert.id: ["%s:%s" % (kind, entry["id"]) for kind in kinds for entry in hand.get(kind, ())]
              for expert, hand in zip(experts, hands)}
     return equipped, given
 
@@ -228,5 +252,11 @@ def hand_for(label: str, count: int, library: dict = None, languages=DEFAULT_LAN
     library = chosen(load_library() if library is None else library, languages)
     numbers = counts(count, languages, also)
     rng = Rng(int.from_bytes(hashlib.sha256(label.encode()).digest()[:8], "little"))
-    return {kind: deal(library[kind], 1, numbers[kind], rng.fork("toolkit:" + kind))[0]
-            for kind in library if kind in numbers}
+    out = {}
+    for kind in library:
+        if kind not in numbers:
+            continue
+        available = len({entry["category"] for entry in library[kind]})
+        if available:
+            out[kind] = deal(library[kind], 1, min(numbers[kind], available), rng.fork("toolkit:" + kind))[0]
+    return out

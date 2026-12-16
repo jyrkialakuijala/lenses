@@ -22,7 +22,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "src"))
 
-from lenses.calls import Caller, log
+from lenses.calls import Caller, log, write_atomically
 from lenses.cli import BACKENDS, make_backend
 from lenses.library_builder import fill_kind
 
@@ -124,9 +124,7 @@ def main() -> None:
         except RuntimeError as error:
             raise SystemExit(str(error))
         path = os.path.join(LIBRARY, kind + ".json")
-        with open(path, "w", encoding="utf-8") as handle:
-            json.dump(out, handle, indent=1, ensure_ascii=False)
-            handle.write("\n")
+        write_atomically(path, json.dumps(out, indent=1, ensure_ascii=False) + "\n")
         log("Wrote %s, %.0f s spent" % (path, time.monotonic() - started))
     if caller.failures:
         log("%d calls failed; first: %s" % (len(caller.failures), caller.failures[0][1]))

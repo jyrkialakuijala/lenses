@@ -82,14 +82,15 @@ def usable_entries(answer, count: int, taken: set) -> list:
 def usable_categories(answer, count: int) -> list:
     """The first `count` categories with distinct ids and names; fewer if
     the answer has fewer."""
-    kept, seen = [], set()
+    kept, seen_ids, seen_names = [], set(), set()
     for category in (answer or {}).get("categories") or []:
         try:
             identity, name, scope = slug(category["id"]), category["name"].strip(), category["scope"].strip()
         except (KeyError, TypeError, AttributeError):
             continue
-        if identity and name and scope and identity not in seen and plain(name) not in seen:
-            seen |= {identity, plain(name)}
+        if identity and name and scope and identity not in seen_ids and plain(name) not in seen_names:
+            seen_ids.add(identity)
+            seen_names.add(plain(name))
             kept.append({"id": identity, "name": name, "scope": scope})
     return kept[:count]
 
@@ -104,7 +105,9 @@ def categories_request(domain: str, count: int, model: str, attempt: int = 0) ->
 def propose_categories(caller, model: str, domain: str, count: int) -> list:
     """`count` categories for `domain`, proposed by the model."""
     for attempt in range(3):
-        answer = caller.map([categories_request(domain, count, model, attempt)], "categories of %s" % domain)[0]
+        answer = caller.map(
+            [categories_request(domain, count, model, attempt)], "categories of %s" % domain,
+            validate=lambda request, data: len(usable_categories(data, count)) == count)[0]
         categories = usable_categories(answer, count)
         if len(categories) == count:
             return categories
@@ -135,7 +138,7 @@ def check_request(title: str, category: dict, entries: list, model: str) -> Requ
 def similar_pairs(entries: list, embedder, threshold: float) -> list:
     """(similarity, i, j) with i < j for entries that say nearly the same;
     none without an embedder."""
-    if embedder is None:
+    if embedder is None or len(entries) < 2:
         return []
     import numpy as np
     vectors = embedder.embed(["%s: %s" % (e["name"], e["description"]) for e in entries], "library entries")
@@ -165,8 +168,9 @@ def fill_kind(caller, model: str, kind: str, title: str, entry_text: str, groups
             taken = {plain(e["name"]) for kept in held.values() for e in kept}
             taken |= {plain(name) for name in dropped[category["id"]]}
             for entry in (answer or {}).get("entries") or []:  # a name held elsewhere: say so next time
-                if isinstance(entry, dict) and plain(str(entry.get("name", ""))) in taken:
-                    dropped[category["id"]].append(str(entry["name"]))
+                name = str(entry.get("name") or "").strip() if isinstance(entry, dict) else ""
+                if name and plain(name) in taken and name not in dropped[category["id"]]:
+                    dropped[category["id"]].append(name)
             for entry in usable_entries(answer, entries - len(held[category["id"]]), taken):
                 held[category["id"]].append(dict(entry, category=category["id"]))
         flat = [e for c in groups for e in held[c["id"]]]
@@ -180,7 +184,9 @@ def fill_kind(caller, model: str, kind: str, title: str, entry_text: str, groups
         for index, partner in removed.items():
             entry = flat[index]
             held[entry["category"]].remove(entry)
-            dropped[entry["category"]] += [entry["name"], flat[partner]["name"]]
+            for name in (entry["name"], flat[partner]["name"]):
+                if name not in dropped[entry["category"]]:
+                    dropped[entry["category"]].append(name)
         log("%s after pass %d: %d of %d entries, %d replaced for likeness, %.0f s spent" % (
             kind, attempt + 1, sum(len(v) for v in held.values()), entries * len(groups), len(removed),
             time.monotonic() - started))
@@ -190,17 +196,19 @@ def fill_kind(caller, model: str, kind: str, title: str, entry_text: str, groups
             kind, REPLACE_PASSES, ", ".join(short),
             "; first failed call: %s" % caller.failures[0][1] if caller.failures else ""))
 
-    checks = caller.map([check_request(title, c, held[c["id"]], model) for c in groups], "%s, checking" % kind)
+    checks = caller.map(
+        [check_request(title, c, held[c["id"]], model) for c in groups], "%s, checking" % kind,
+        validate=lambda request, data: isinstance(data.get("corrections"), list))
     corrected = 0
     for category, answer in zip(groups, checks):
-        if answer is None:
+        if answer is None or not isinstance(answer.get("corrections"), list):
             raise RuntimeError("%s: the check of %s failed" % (kind, category["id"]))
         by_name = {plain(e["name"]): e for e in held[category["id"]]}
-        for correction in answer.get("corrections") or []:
+        for correction in answer["corrections"]:
             if not isinstance(correction, dict):
                 continue
-            entry = by_name.get(plain(str(correction.get("name", ""))))
-            text = str(correction.get("description", "")).strip()
+            entry = by_name.get(plain(str(correction.get("name") or "")))
+            text = str(correction.get("description") or "").strip()
             if entry is None or not WORDS_LEAST <= words(text) <= WORDS_MOST + 15 or "\n" in text:
                 log("  a correction for %s / %s cannot be applied: %s" % (
                     category["id"], correction.get("name"), correction.get("error")))

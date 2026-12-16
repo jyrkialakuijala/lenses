@@ -52,7 +52,9 @@ def main() -> None:
 
     def shown_round(item):  # the round in which the text the item shows was reported
         index = item.get("shown_finding")
-        return findings[index]["round"] if index is not None else item["found_in_round"]
+        if isinstance(index, int) and not isinstance(index, bool) and 0 <= index < len(findings):
+            return findings[index]["round"]
+        return item["found_in_round"]
 
     requests = []
     for defect in defects:
@@ -81,7 +83,8 @@ def main() -> None:
             words = str(match).strip().strip("`[](). ").split()  # may be empty: "()" or "`"
             cleaned = words[0] if words else ""
             if cleaned in request.meta["candidates"]:
-                ids.append(cleaned)
+                if cleaned not in ids:
+                    ids.append(cleaned)
             else:
                 unknown_ids += 1
         matched_items.update(ids)

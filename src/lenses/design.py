@@ -52,26 +52,42 @@ def select_round(experts: list, scopes: list, used: set, covered: set, model, co
     # share, if larger), and no value pair repeats, because two points that
     # share a pair mostly find the same things. The second pass fills what
     # is left without those limits.
-    axis_sizes = {}
+    axis_sizes, axis_experts = {}, {}
     for expert in experts:
+        seen_axes = set()
         for axis, value in expert.values:
             axis_sizes.setdefault(axis, set()).add(value)
+            seen_axes.add(axis)
+        for axis in seen_axes:
+            axis_experts[axis] = axis_experts.get(axis, 0) + 1
     axis_sizes["scope"] = set(scopes)
 
     def cap(axis):
         return max(math.ceil(count / max(len(axis_sizes.get(axis, ())), 1)) + 1, math.ceil(0.2 * count))
 
-    taken, chosen, round_pairs, left_over = {}, [], set(), []
+    # Axes belonging only to a subset of experts (such as "pinned" on a
+    # generated panel) are also capped as a group in pass 1 so they cannot
+    # take over a whole round simply by having fewer pair collisions.
+    def group_cap(axis):
+        share = axis_experts.get(axis, len(experts))
+        if share >= len(experts):
+            return count
+        return max(math.ceil(count * share / max(len(experts), 1)) + 1, math.ceil(0.2 * count))
+
+    taken, axis_taken, chosen, round_pairs, left_over = {}, {}, [], set(), []
     for _, _, expert, scope, values in candidates:
         if len(chosen) == count:
             break
         pairs = value_pairs(values)
-        if any(taken.get(v, 0) >= cap(v[0]) for v in values) or any(p in round_pairs for p in pairs):
+        if (any(taken.get(v, 0) >= cap(v[0]) for v in values)
+                or any(axis_taken.get(v[0], 0) >= group_cap(v[0]) for v in values)
+                or any(p in round_pairs for p in pairs)):
             left_over.append((expert, scope))
             continue
         chosen.append((expert, scope))
         round_pairs.update(pairs)
         for value in values:
             taken[value] = taken.get(value, 0) + 1
+            axis_taken[value[0]] = axis_taken.get(value[0], 0) + 1
     chosen.extend(left_over[:count - len(chosen)])
     return chosen

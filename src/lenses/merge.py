@@ -53,10 +53,31 @@ def text_vector(text: str) -> dict:
     return {k: w / norm for k, w in weights.items()}
 
 
-def cosine(a: dict, b: dict) -> float:
+IDF_MIN_DOCS = 10  # wait for enough findings before IDF weighting activates
+
+
+def cosine(a: dict, b: dict, doc_freq: dict = None, total_docs: int = 0) -> float:
+    if doc_freq is None or total_docs < IDF_MIN_DOCS:
+        if len(a) > len(b):
+            a, b = b, a
+        return sum(w * b.get(k, 0.0) for k, w in a.items())
+    # Smooth IDF downweights project-wide boilerplate words while keeping unit scale.
+    scale = total_docs + 1.0
     if len(a) > len(b):
         a, b = b, a
-    return sum(w * b.get(k, 0.0) for k, w in a.items())
+    dot = 0.0
+    for k, wa in a.items():
+        wb = b.get(k)
+        if wb is not None:
+            idf = math.log(scale / (doc_freq.get(k, 0) + 1.0)) + 1.0
+            dot += (wa * idf) * (wb * idf)
+    if dot <= 0.0:
+        return 0.0
+    norm_a = math.sqrt(sum((wa * (math.log(scale / (doc_freq.get(k, 0) + 1.0)) + 1.0)) ** 2
+                           for k, wa in a.items()))
+    norm_b = math.sqrt(sum((wb * (math.log(scale / (doc_freq.get(k, 0) + 1.0)) + 1.0)) ** 2
+                           for k, wb in b.items()))
+    return dot / (norm_a * norm_b) if norm_a > 0.0 and norm_b > 0.0 else 0.0
 
 
 def place_relation(a: dict, b: dict) -> str:
@@ -73,12 +94,12 @@ def place_relation(a: dict, b: dict) -> str:
     return "near" if gap <= NEAR_LINES else "same_file"
 
 
-def compare(a: dict, b: dict) -> tuple:
+def compare(a: dict, b: dict, doc_freq: dict = None, total_docs: int = 0) -> tuple:
     """Returns (decision, text cosine): decision 2 join, 1 ask, 0 unrelated."""
     relation = place_relation(a, b)
     if not relation:
         return 0, 0.0
-    text = cosine(a["vector"], b["vector"])
+    text = cosine(a["vector"], b["vector"], doc_freq, total_docs)
     if text >= JOIN_TEXT[relation]:
         return 2, text
     return (1 if text >= ASK_TEXT[relation] else 0), text
@@ -103,6 +124,7 @@ class FindingBook:
         self.by_file = {}  # file -> cluster ids
         self.pending = []  # (newer cluster id, older cluster id)
         self.folded = {}  # cluster id -> the cluster it was merged into
+        self.doc_freq = {}  # term -> number of findings containing it
         self._next = 0
 
     def resolve(self, cluster_id: int) -> int:
@@ -121,13 +143,17 @@ class FindingBook:
         index = finding["index"] = len(self.findings)
         finding["round"] = round_index
         self.findings.append(finding)
+        for term in finding["vector"]:
+            self.doc_freq[term] = self.doc_freq.get(term, 0) + 1
+        total_docs = len(self.findings)
         scored = []
         for cluster_id in self.by_file.get(finding["file"], ()):
             cluster = self.clusters[cluster_id]
             sample = cluster.members[:COMPARED_MEMBERS]
             if cluster.verified_member >= 0 and cluster.verified_member not in sample:
                 sample = sample + [cluster.verified_member]
-            decision, text = max(compare(finding, self.findings[m]) for m in sample)
+            decision, text = max(
+                compare(finding, self.findings[m], self.doc_freq, total_docs) for m in sample)
             if decision and cluster.verdict == "refuted":
                 decision = 1  # never join a refuted claim unseen: it may be a different, true one
             if decision:

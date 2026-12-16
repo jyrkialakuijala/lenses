@@ -93,8 +93,12 @@ def main() -> None:
 
     with open(os.path.join(arguments.run, "findings.jsonl"), encoding="utf-8") as handle:
         findings = [json.loads(line) for line in handle if line.strip()]
+    doc_freq = {}
     for finding in findings:
         finding["vector"] = text_vector(finding["title"] + " " + finding["claim"])
+        for term in finding["vector"]:
+            doc_freq[term] = doc_freq.get(term, 0) + 1
+    total_docs = len(findings)
     # Per cell only a count and a fixed-size uniform sample are kept
     # (reservoir sampling), so memory does not grow with the number of pairs.
     rng = Rng(arguments.seed)
@@ -104,7 +108,7 @@ def main() -> None:
             relation = place_relation(first, second)
             if not relation or first["expert"] == second["expert"]:
                 continue
-            similarity = cosine(first["vector"], second["vector"])
+            similarity = cosine(first["vector"], second["vector"], doc_freq, total_docs)
             bin_index = max(k for k, edge in enumerate(EDGES[:-1]) if similarity >= edge)
             key = (relation, bin_index)
             counts[key] = seen = counts.get(key, 0) + 1

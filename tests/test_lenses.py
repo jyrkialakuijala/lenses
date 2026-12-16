@@ -1651,3 +1651,270 @@ def test_a_domain_that_cannot_be_filled_is_not_written(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="still short of entries"):
         cli.main(["domain", "cosmology", "--categories", "3"])
     assert not (tmp_path / "library" / "cosmology.json").exists()
+
+
+# ---------------------------------------------------------------- ML and coding regressions
+
+
+def test_yield_model_joint_fit_avoids_confounding_and_axis_blowup():
+    # Confounding: c0 only ran on rich s0, while c1 ran on both rich s0 and poor s1.
+    # On an unseen scope s2, their true effects are equal; the joint fit controls for scope.
+    model = YieldModel()
+    model.update_round([(("c0", "s0"), 1.0)] * 10 + [(("c1", "s0"), 1.0)] * 10 + [(("c1", "s1"), 0.0)] * 10)
+    assert model.score(("c0", "s2")) / model.score(("c1", "s2")) < 1.25
+    # Four correlated panel axes with a true 4x yield ratio must not blow up multiplicatively.
+    corr = YieldModel()
+    corr.update_round([(("cA", "sA", "bA", "mA", "k0"), 1.0)] * 15
+                      + [(("cB", "sB", "bB", "mB", "k0"), 0.25)] * 15)
+    ratio = corr.score(("cA", "sA", "bA", "mA", "k0")) / corr.score(("cB", "sB", "bB", "mB", "k0"))
+    assert 2.0 < ratio < 6.0
+    # Empty round must not decay exposure, and aged late reward decays by keep**age.
+    before = model.arms["c0"].exposure
+    model.update_round([])
+    assert model.arms["c0"].exposure == before
+    fresh, aged = YieldModel(), YieldModel()
+    fresh.update_round([(("x",), 0.0)])
+    aged.update_round([(("x",), 0.0)])
+    fresh.add_reward(("x",), 1.0, age=0)
+    aged.add_reward(("x",), 1.0, age=2)
+    assert aged.arms["x"].reward == pytest.approx(fresh.arms["x"].reward * aged.keep ** 2)
+
+
+def test_mixed_panel_with_pinned_experts_neither_starves_nor_hijacks():
+    rng = Rng(1)
+    experts = [Expert("e%05d" % i, (("pinned", str(i)),), "v", "s") for i in range(1, 11)]
+    for i in range(11, 201):
+        experts.append(Expert(
+            "e%05d" % i,
+            (("concern", "c%d" % rng.below(20)), ("stance", "s%d" % rng.below(14)),
+             ("background", "b%d" % rng.below(12)), ("method", "m%d" % rng.below(14))),
+            "v", "s"))
+    scopes = ["k%03d" % i for i in range(10)]
+    model, used, covered = YieldModel(), set(), set()
+    pinned_per_round = []
+    for _ in range(5):
+        points = select_round(experts, scopes, used, covered, model, 40, rng, "adaptive")
+        pinned_per_round.append(sum(e.values[0][0] == "pinned" for e, _ in points))
+        outcomes = []
+        for expert, scope in points:
+            used.add((expert.id, scope))
+            vals = point_values(expert, scope)
+            covered.update(value_pairs(vals))
+            outcomes.append((vals, 0.3))
+        model.update_round(outcomes)
+    assert sum(pinned_per_round) >= 10  # pinned experts are never starved
+    assert max(pinned_per_round) <= 10  # and never hijack a whole round
+
+
+def test_null_quotes_and_fields_never_confirm_or_become_none(tmp_path):
+    from lenses.run import Quotes, clean_text
+    snapshot = Snapshot.from_files({"a.py": ["x = None", "return x"]})
+    assert clean_text(None) == "" and clean_text(None, one_line=True) == ""
+    quotes = Quotes(snapshot)
+    assert not quotes.has(None) and quotes.has("x = None")
+    fixed = normalize_finding({"title": "real", "claim": None, "evidence": None, "file": "a.py"}, "e", snapshot)
+    assert fixed["claim"] == "" and fixed["evidence"] == ""
+
+    class NullQuote:
+        def __init__(self, inner):
+            self.inner = inner
+
+        def call(self, request):
+            response = self.inner.call(request)
+            if request.kind == "verify":
+                response.data["quote"] = None
+            return response
+
+    result, _ = simulated_run(tmp_path, experts=40, wrap=NullQuote)
+    assert result["items"] and all(i["verdict"] != "confirmed" for i in result["items"])
+
+
+def test_build_items_resists_ballot_stuffing_and_orders_confirmed_by_agreement():
+    from lenses.run import build_items
+    book = FindingBook()
+    # Cluster 0: expert e1 repeats severity 5 three times, expert e2 says severity 1 once.
+    c0, _ = book.add(finding("bug alpha", severity=5, confidence=0.9, effort="large", expert="e1",
+                             claim="alpha bug", evidence="", consequence="", suggested_action="",
+                             acceptance_check="", kind="defect"), 1)
+    for _ in range(2):
+        book.add(finding("bug alpha", severity=5, confidence=0.9, effort="large", expert="e1",
+                         claim="alpha bug", evidence="", consequence="", suggested_action="",
+                         acceptance_check="", kind="defect"), 1)
+    book.add(finding("bug alpha", severity=1, confidence=0.5, effort="small", expert="e2",
+                     claim="alpha bug", evidence="", consequence="", suggested_action="",
+                     acceptance_check="", kind="defect"), 1)
+    # Cluster 1: one confirmed supporter vs Cluster 2: four confirmed supporters.
+    c1, _ = book.add(finding("beta issue", start=50, end=51, severity=3, confidence=0.8, effort="small",
+                             expert="e1", claim="beta", evidence="", consequence="", suggested_action="",
+                             acceptance_check="", kind="defect"), 1)
+    c2, _ = book.add(finding("gamma issue", start=90, end=91, severity=3, confidence=0.8, effort="small",
+                             expert="e1", claim="gamma", evidence="", consequence="", suggested_action="",
+                             acceptance_check="", kind="defect"), 1)
+    for k in range(2, 5):
+        book.add(finding("gamma issue", start=90, end=91, severity=3, confidence=0.8, effort="small",
+                         expert="e%d" % k, claim="gamma", evidence="", consequence="", suggested_action="",
+                         acceptance_check="", kind="defect"), 1)
+    book.clusters[c1].verdict = book.clusters[c2].verdict = "confirmed"
+    items, _ = build_items(book)
+    by_cluster = {item["cluster"]: item for item in items}
+    # Per-expert pooling gives pool3([5, 1]) == 3.98, not pool3([5, 5, 5, 1]) == 4.55.
+    assert by_cluster[c0]["severity"] == pytest.approx(pool3([5, 1]), abs=0.02)
+    # Confirmed belief strictly increases with independent agreement.
+    assert 0.9 < by_cluster[c1]["belief"] < by_cluster[c2]["belief"] < 1.0
+
+
+def test_plan_preserves_blockers_of_merged_duplicates_and_ignores_unhashable():
+    items = items_for_plan(4)
+    apply_plan(items, {
+        "blocked_by": [{"item": "T2", "depends_on": "T4"}, {"item": ["T1"], "depends_on": "T2"}],
+        "duplicates": [{"keep": "T1", "drop": "T2"}, {"keep": {"id": "T1"}, "drop": "T3"}],
+    })
+    settle_duplicates(items)
+    by_id = {item["id"]: item for item in items}
+    assert by_id["T2"]["duplicate_of"] == "T1" and by_id["T2"]["blocked_by"] == []
+    assert by_id["T1"]["blocked_by"] == ["T4"]
+
+
+def test_verifier_outage_does_not_trigger_premature_saturation(tmp_path):
+    class OutageInRoundThree:
+        def __init__(self, inner):
+            self.inner, self.reviews = inner, 0
+
+        def call(self, request):
+            if request.kind == "review":
+                self.reviews += 1
+            if request.kind == "verify" and 40 < self.reviews <= 60:
+                raise BackendError("verifier down")
+            return self.inner.call(request)
+
+    rng = Rng(7).fork("world")
+    snapshot = synthetic_snapshot(rng, file_count=4)
+    experts = synthetic_experts(10, 8)
+    panel = SimulatedPanel(snapshot, experts, rng, defect_count=15, false_finding_rate=0.0, world="uniform")
+    settings = Settings(experts=80, round_size=20, parallel=1, seed=7, stop_rate=0.05, min_rounds=3)
+    result = review_project(snapshot, experts, OutageInRoundThree(panel), settings, str(tmp_path))
+    # Round 3 had a verifier outage with unverified findings pending: must not stop after round 3.
+    assert len(result["report"]["rounds"]) == 4
+
+
+def test_embedder_keeps_tokenizer_after_release_and_recovers_from_bad_zip(tmp_path):
+    import numpy as np
+    from lenses.embedding import BgeEmbedder, ReducedSpace, spherical_kmeans
+    embedder = BgeEmbedder(str(tmp_path), "tiny")
+    embedder._model = TinyModel()
+    embedder.embed(["a b", "c d"], "test")
+    embedder.release()
+    assert embedder._model is None
+    # Length check still works via cached tokenizer without reloading the model.
+    assert embedder.fits("one two three") and not embedder.fits("1 2 3 4 5 6 7 8 9")
+    assert embedder._model is None
+    # Corrupt .npz archive (BadZipFile) is removed and texts are re-embedded cleanly.
+    embedder._store = None
+    with open(embedder._store_path(), "wb") as handle:
+        handle.write(b"not a zip archive")
+    embedder._model = TinyModel()
+    vectors = embedder.embed(["a b"], "test")
+    assert vectors.shape == (1, 3) and embedder.embed([], "empty").shape == (0, 0)
+    # ReducedSpace caps dimensions at centered rank N - 1.
+    space = ReducedSpace(np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], dtype=np.float32), 10)
+    assert space.dimensions == 2
+    # Antipodal cluster members must never yield a zero-norm centre.
+    antipodal = np.array([[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]], dtype=np.float32)
+    _, centres, _ = spherical_kmeans(antipodal, 2, Rng(1))
+    assert np.allclose(np.linalg.norm(centres, axis=1), 1.0)
+
+
+def test_promote_required_uses_redundant_required_cluster():
+    from lenses.panel import promote_required
+    # Clusters 0 and 1 both have required value 0; required value 1 is only inside cluster 1.
+    design = [(0,), (0,), (1,), (2,)]
+    groups, closeness = [[0], [1, 2], [3]], [[1.0], [0.9, 0.8], [1.0]]
+    assert promote_required(design, groups, 0, [0, 1], closeness) == []
+    assert [design[g[0]][0] for g in groups] == [0, 1, 2]
+
+
+def test_calibrate_merge_thresholds_ignores_empty_low_bins():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("calibrate_merge", os.path.join(ROOT, "bench", "calibrate_merge.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    # Bins 0.00..0.40 have 0 pairs; only 0.60 has 10/10 same -> join must be 0.60, NOT 0.00.
+    shares = [(0.0, 0, 0), (0.1, 0, 0), (0.4, 0, 0), (0.6, 10, 10)]
+    assert mod.thresholds(shares) == (0.6, 0.6)
+
+
+def test_cli_queue_toolkit_and_library_edge_cases(tmp_path):
+    from lenses.calls import rate_limit_wait
+    from lenses.library_builder import usable_categories
+    # cli.inside handles directories starting with ".." and refuses --run == project root.
+    project = tmp_path / "proj"
+    project.mkdir()
+    (project / "a.py").write_text("print(1)\n")
+    assert cli.inside(str(project / "..hidden"), str(project)) == "..hidden"
+    with pytest.raises(SystemExit, match="project directory itself"):
+        cli.main(["review", str(project), "--run", str(project)])
+    with pytest.raises(SystemExit) as caught:
+        cli.main(["review", str(project), "--run", str(tmp_path / "r"), "--canaries", "-1"])
+    assert caught.value.code == 2
+    # Queue.status reads claims.json even without a lock file.
+    ids = queue_run(tmp_path / "q")
+    lock = tmp_path / "q" / "claims.json.lock"
+    (tmp_path / "q" / "claims.json").write_text(json.dumps({ids[0]: {"state": "done", "agent": "a", "time": 1.0}}))
+    if lock.exists():
+        lock.unlink()
+    assert Queue(str(tmp_path / "q")).status()["done"] == 1
+    # toolkit.deal stays bounded on uneven categories and clamps 1-category domains.
+    uneven = ([{"id": "a%d" % i, "name": "a%d" % i, "description": "d", "category": "a", "category_name": "A"}
+               for i in range(10)]
+              + [{"id": "b0", "name": "b0", "description": "d", "category": "b", "category_name": "B"}])
+    hands = toolkit.deal(uneven, 50, 2, Rng(1))
+    assert len(hands) == 50 and all(len({e["category"] for e in h}) == 2 for h in hands)
+    lib = small_library(categories=6, each=2)
+    lib["tiny"] = [{"id": "tiny/c0/e%d" % i, "name": "e%d" % i, "description": "d", "category": "c0",
+                    "category_name": "C0"} for i in range(4)]
+    _, given = toolkit.equip(synthetic_experts(2, 1), 3, Rng(1), library=lib, also=["tiny"])
+    assert all(sum(x.startswith("tiny:") for x in ids_) == 1 for ids_ in given.values())
+    assert not toolkit.usable_domain_name("-bad") and not toolkit.usable_domain_name("a--b")
+    # usable_categories keeps ids and names in separate namespaces.
+    cats = usable_categories({"categories": [
+        {"id": "toxicity", "name": "General Toxicity", "scope": "a"},
+        {"id": "acute", "name": "Toxicity", "scope": "b"},
+    ]}, 2)
+    assert len(cats) == 2
+    # rate_limit_wait does not overflow for large attempt numbers.
+    assert rate_limit_wait("429 rate limit", 5000) == 120.0
+
+
+def test_yield_model_learns_pairwise_interactions_and_jackknife():
+    # Pure XOR interaction: every main effect has identical marginal yield 0.5,
+    # yet (c0, s0) and (c1, s1) yield 1.0 while (c0, s1) and (c1, s0) yield 0.0.
+    model = YieldModel()
+    model.update_round([
+        (("c0", "s0"), 1.0), (("c1", "s1"), 1.0),
+        (("c0", "s1"), 0.0), (("c1", "s0"), 0.0),
+    ] * 10)
+    assert model.score(("c0", "s0")) > model.score(("c0", "s1")) * 1.5
+    assert model.score(("c1", "s1")) > model.score(("c1", "s0")) * 1.5
+    # Jackknife stays bounded linearly in f1 while Chao1 grows quadratically.
+    est = unseen_estimate([1] * 10 + [2])
+    assert est["jackknife_total"] < est["estimated_total"]
+    assert 0.0 < est["sample_coverage"] < 1.0
+
+
+def test_finding_book_online_idf_suppresses_project_boilerplate():
+    book = FindingBook()
+    # Add 15 background findings sharing project-wide boilerplate words.
+    for i in range(15):
+        book.add(finding("loudness meter cache error unique_bg_%d" % i,
+                         start=100 + 20 * i, end=101 + 20 * i, expert="bg%d" % i), 1)
+    # Two distinct bugs on the same lines sharing those ubiquitous boilerplate words:
+    # raw TF cosine is > 0.35 (would falsely auto-join), while online IDF drops it below 0.30.
+    first, _ = book.add(finding("loudness meter cache error signed pcm underflow",
+                                start=10, end=12, expert="e1"), 2)
+    second, is_new = book.add(finding("loudness meter cache error concurrent temp race",
+                                      start=10, end=12, expert="e2"), 2)
+    assert is_new and second != first
+    # A second report of the first bug sharing its rare diagnostic words still auto-joins.
+    again, is_new = book.add(finding("signed pcm underflow in loudness meter",
+                                     start=11, end=12, expert="e3"), 2)
+    assert (again, is_new) == (first, False)

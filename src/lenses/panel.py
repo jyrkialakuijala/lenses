@@ -642,16 +642,21 @@ def generate_panel(topic: str, count: int, snapshot, backend, embedder, model: s
         expert["lands_in"] = int(cluster) + 1 + len(pinned)
     human = np.array([expert["gender"] != "robot" for expert in panel[len(pinned):]])
     round_trip = float(np.mean(home))
-    if round_trip < 0.4:
-        warnings.append("only %.0f%% of the bios land back in their own cluster: the bios follow the "
-                        "clusters loosely" % (100 * round_trip))
+    round_trip_people = float(np.mean(home[human])) if human.any() else round_trip
+    if round_trip_people < 0.4:
+        warnings.append("only %.0f%% of the human bios land back in their own cluster: the bios follow the "
+                        "clusters loosely" % (100 * round_trip_people))
+    nearest_stats = nearest_neighbours(clustered_vectors)
+    if len(clustered_vectors) >= 2 and nearest_stats["largest"] >= 0.85:
+        warnings.append("some bios are nearly identical (largest centred cosine %.2f): the panel has "
+                        "redundant viewpoints" % nearest_stats["largest"])
     return {"topic": topic, "axes": axes, "experts": panel, "cost": caller.usage_total,
             "dimensions": space.dimensions, "variance_kept": space.retained,
             "candidates": candidate_count, "axis_agreement": agreement, "axis_agreement_chance": chance,
             "hobby_domain": hobby_domain, "round_trip": round_trip,
             # Robots are written without a hobby, which moves them in the space.
-            "round_trip_people": float(np.mean(home[human])) if human.any() else 0.0,
-            "nearest": nearest_neighbours(clustered_vectors), "warnings": warnings,
+            "round_trip_people": round_trip_people if human.any() else 0.0,
+            "nearest": nearest_stats, "warnings": warnings,
             "clustering": clustered["clustering"]}
 
 

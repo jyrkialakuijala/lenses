@@ -167,12 +167,17 @@ def build_items(book: FindingBook) -> tuple:
         severity = pool3(expert_severities)
         checked = cluster.verified
         if cluster.verdict in ("confirmed", "uncertain") and 1 <= checked.get("severity", 0) <= 5:
-            severity = float(checked["severity"])
+            # Pool the verifier's judgement (weight 2) with expert consensus so
+            # verification calibrates single-expert ratings without erasing
+            # multi-expert agreement.
+            severity = (severity * len(supporters) + 2.0 * float(checked["severity"])) / (len(supporters) + 2.0)
         mean_confidence = sum(expert_confidences) / len(expert_confidences)
         # Agreement raises belief, but experts share blind spots: count sqrt(n).
         belief = 1.0 - (1.0 - 0.7 * mean_confidence) ** math.sqrt(len(supporters))
         if cluster.verdict == "confirmed":
-            belief = max(belief, 0.9)
+            # Confirmation removes 90% of remaining uncertainty while staying
+            # strictly monotone in expert agreement and confidence.
+            belief = 0.9 + 0.1 * belief
         elif cluster.verdict == "uncertain":
             belief *= 0.6
         effort_seconds = stats.median(expert_efforts)
@@ -300,9 +305,21 @@ def settle_duplicates(items: list) -> None:
 
 def cross_file_pairs(book: FindingBook, items: list) -> list:
     """Pairs of items in different files whose texts are alike: candidates
-    for one problem reported in two places."""
+    for one problem reported in two places. Applies corpus IDF weighting so
+    terms common across all project findings do not dominate similarity."""
     head = items[:CROSS_FILE_ITEMS]
-    vectors = [book.findings[item["shown_finding"]]["vector"] for item in head]
+    raw_vectors = [book.findings[item["shown_finding"]]["vector"] for item in head]
+    doc_freq = {}
+    for vec in raw_vectors:
+        for term in vec:
+            doc_freq[term] = doc_freq.get(term, 0) + 1
+    total_docs = len(raw_vectors)
+    idf = {term: math.log((total_docs + 1.0) / (count + 1.0)) + 1.0 for term, count in doc_freq.items()}
+    vectors = []
+    for vec in raw_vectors:
+        weighted = {term: weight * idf[term] for term, weight in vec.items()}
+        norm = math.sqrt(sum(w * w for w in weighted.values())) or 1.0
+        vectors.append({term: w / norm for term, w in weighted.items()})
     pairs = []
     for i, first in enumerate(head):
         scored = []
@@ -509,10 +526,11 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
 
             # Verify every problem that has no verdict yet: this round's new
             # ones and those whose verification failed in an earlier round.
-            new_this_round, reward = 0.0, {}
+            new_this_round, reward, verified_this_round, verify_attempted = 0.0, {}, 0, 0
             if settings.verify:
                 waiting = [c for c in sorted(book.clusters.values(), key=lambda c: c.id)
                            if not c.verdict and c.verify_attempts < VERIFY_ATTEMPTS]
+                verify_attempted = len(waiting)
                 canaries = canary_findings(snapshot, canary_rng, settings.canaries if waiting else 0)
                 targets = [book.representative(c) for c in waiting]
                 checks = caller.map(
@@ -529,6 +547,7 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
                     verdict = (check or {}).get("verdict")
                     if verdict not in ("confirmed", "refuted", "uncertain"):
                         continue  # stays unverified; tried again next round
+                    verified_this_round += 1
                     reason, quote = clean_text(check.get("reason", "")), clean_text(check.get("quote", ""))
                     if verdict == "confirmed" and not quotes.has(quote):
                         verdict = "uncertain"
@@ -553,24 +572,36 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
                         new_this_round += 1.0
                         reward[cluster_id] = book.representative(book.clusters[cluster_id])["severity"] / 5.0
 
-            # Reward the founders: this round's through the round update,
-            # earlier rounds' (verified late) as late credit decayed by age so
-            # reward and exposure decay stay aligned.
+            # Reward the founders: split this round's founding credit across
+            # all distinct experts who independently reported the new cluster
+            # in this round, and decay earlier rounds' late credit by age.
+            succeeded_names = {name for name, _ in succeeded}
             round_reward, late_rewards = {}, []
             for cluster_id, amount in reward.items():
                 values = founder_values.get(cluster_id)
                 if values is None:
                     continue
+                cluster = book.clusters[cluster_id]
                 if cluster_id in founded:
-                    founder = book.clusters[cluster_id].founder
-                    round_reward[founder] = round_reward.get(founder, 0.0) + amount
+                    co_founders = sorted({
+                        book.findings[m]["expert"] for m in cluster.members
+                        if book.findings[m]["round"] == round_index and book.findings[m]["expert"] in succeeded_names
+                    }) or [cluster.founder]
+                    share = amount / len(co_founders)
+                    for founder in co_founders:
+                        round_reward[founder] = round_reward.get(founder, 0.0) + share
                 else:
-                    age = max(round_index - book.clusters[cluster_id].round, 0)
+                    age = max(round_index - cluster.round, 0)
                     late_rewards.append((values, amount, age))
             model.update_round([(values, round_reward.get(name, 0.0)) for name, values in succeeded])
             for values, amount, age in late_rewards:
                 model.add_reward(values, amount, age=age)
-            smoothed = rate.update(new_this_round, len(succeeded))
+            # If every verification call failed this round, do not count
+            # unverified findings as zero yield in the stopping smoother.
+            if verify_attempted > 0 and verified_this_round == 0:
+                smoothed = rate.value
+            else:
+                smoothed = rate.update(new_this_round, len(succeeded))
 
             unseen = unseen_estimate(len(book.supporters(c)) for c in live_clusters())
             round_failures = caller.failures[failures_before:]
@@ -598,10 +629,14 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
             if settings.max_cost and caller.usage_total >= settings.max_cost:
                 stop_reason = "usage limit reached"
                 break
-            if round_index >= settings.min_rounds and smoothed < settings.stop_rate:
-                stop_reason = "saturated: %.4f new problems per expert, below the limit of %.4f" % (
-                    smoothed, settings.stop_rate)
-                break
+            pending_verify = (sum(1 for c in book.clusters.values()
+                                  if not c.verdict and c.verify_attempts < VERIFY_ATTEMPTS)
+                              if settings.verify else 0)
+            if not pending_verify:
+                if round_index >= settings.min_rounds and smoothed < settings.stop_rate:
+                    stop_reason = "saturated: %.4f new problems per expert, below the limit of %.4f" % (
+                        smoothed, settings.stop_rate)
+                    break
             write_run(run_directory, assemble(*build_items(book)))  # a later crash loses one round at most
         except KeyboardInterrupt:
             stop_reason, interrupted = "interrupted", True

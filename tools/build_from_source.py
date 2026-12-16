@@ -23,7 +23,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "src"))
 
-from lenses.calls import Caller, log
+from lenses.calls import Caller, log, write_atomically
 from lenses.cli import make_backend
 from lenses.requests import UNTRUSTED, Request, object_schema
 
@@ -66,7 +66,15 @@ def slug(name: str) -> str:
 
 def cited_file(where: str, root: str) -> bool:
     path = where.split(":")[0].strip()
-    return bool(path) and not os.path.isabs(path) and ".." not in path and os.path.isfile(os.path.join(root, path))
+    if not path or os.path.isabs(path):
+        return False
+    real_root = os.path.realpath(root)
+    candidate = os.path.realpath(os.path.join(root, path))
+    try:
+        inside_root = os.path.commonpath([real_root, candidate]) == real_root
+    except ValueError:
+        return False
+    return inside_root and candidate != real_root and os.path.isfile(candidate)
 
 
 def write_request(source: dict, category: dict, count: int, taken: list, model: str, attempt: int) -> Request:
@@ -148,7 +156,8 @@ def main() -> None:
                         "id": "%s/%s" % (category["id"], slug(entry["name"])), "name": entry["name"].strip(),
                         "where": entry["where"].strip(), "description": entry["description"].strip(),
                         "detail": entry["detail"].strip(),
-                        "payoff": payoff if isinstance(payoff, int) and 1 <= payoff <= 5 else 3})
+                        "payoff": payoff if isinstance(payoff, int) and not isinstance(payoff, bool) and 1 <= payoff <= 5
+                        else 3})
             log("%s after pass %d: %d of %d entries, %.0f s spent" % (
                 key, attempt + 1, sum(len(v) for v in held.values()), ENTRIES * len(groups),
                 time.monotonic() - started))
@@ -162,8 +171,10 @@ def main() -> None:
                 raise SystemExit("the check of %s failed" % category["id"])
             by_name = {e["name"]: e for e in held[category["id"]]}
             for correction in answer.get("corrections") or []:
+                if not isinstance(correction, dict):
+                    continue
                 entry = by_name.get(correction.get("name"))
-                summary, detail = str(correction.get("description", "")).strip(), str(correction.get("detail", "")).strip()
+                summary, detail = str(correction.get("description") or "").strip(), str(correction.get("detail") or "").strip()
                 if (entry is None or not within(summary, SUMMARY_WORDS) or "\n" in summary
                         or not within(detail, DETAIL_WORDS)):
                     log("  a correction for %s / %s cannot be applied: %s" % (
@@ -177,9 +188,7 @@ def main() -> None:
             log("%d calls failed; first: %s" % (len(caller.failures), caller.failures[0][1]))
 
     path = os.path.join(LIBRARY, "source_tricks.json")
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(out, handle, indent=1, ensure_ascii=False)
-        handle.write("\n")
+    write_atomically(path, json.dumps(out, indent=1, ensure_ascii=False) + "\n")
     total = sum(len(c["entries"]) for c in out["categories"])
     log("Wrote %s: %d entries in %d categories, %.0f s spent" % (
         path, total, len(out["categories"]), time.monotonic() - started))
@@ -195,8 +204,7 @@ def main() -> None:
             lines += ["### %s" % entry["name"], "", "`%s`. %s" % (entry["where"], entry["description"]), "",
                       "```text", entry["detail"], "```", ""]
     document = os.path.join(HERE, "..", "docs", "source_tricks.md")
-    with open(document, "w", encoding="utf-8") as handle:
-        handle.write("\n".join(lines) + "\n")
+    write_atomically(document, "\n".join(lines) + "\n")
     log("Wrote %s" % document)
 
 

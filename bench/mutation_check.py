@@ -86,7 +86,7 @@ MUTATIONS = [
      "no listing for a file with a very long line"),
     ("src/lenses/snapshot.py", "if os.path.normpath(full) not in wanted:", "if False:",
      "the project copy keeps nothing of an earlier state"),
-    ("src/lenses/cli.py", "    check_run_identity(arguments.run, snapshot)\n", "",
+    ("src/lenses/cli.py", "    check_run_identity(arguments.run, snapshot, write=False)\n", "",
      "nothing is written into a run directory of another project state"),
     ("src/lenses/cli.py", "        protect_state_directory(arguments.run)", "        pass",
      "a run directory inside the project ignores itself in git"),

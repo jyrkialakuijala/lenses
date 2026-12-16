@@ -220,23 +220,8 @@ def nearest(points: np.ndarray, centres: np.ndarray, chunk: int = 4096) -> tuple
     return labels, best
 
 
-def spherical_kmeans(points: np.ndarray, count: int, rng, iterations: int = 40) -> tuple:
-    """Cluster unit vectors by cosine into exactly `count` non-empty groups.
-
-    Returns (labels, centres, {"iterations", "converged"}). Initialization is k-means++: a point is
-    drawn as the next centre with probability proportional to its squared
-    Euclidean distance to the nearest centre so far, which for unit vectors
-    is 2 (1 - cosine). An emptied cluster is reseeded with the point worst
-    served.
-    """
+def _kmeans_once(points: np.ndarray, count: int, rng, iterations: int, started: float, last: float) -> tuple:
     total = len(points)
-    if count < 1:
-        raise ValueError("count must be at least 1")
-    if iterations < 1:
-        raise ValueError("iterations must be at least 1")
-    if count > total:
-        raise ValueError("%d clusters requested from %d points" % (count, total))
-    started = last = time.monotonic()
     centres = np.empty((count, points.shape[1]), dtype=points.dtype)
     centres[0] = points[rng.below(total)]
     distance = np.maximum(1.0 - points @ centres[0], 0.0)
@@ -290,9 +275,40 @@ def spherical_kmeans(points: np.ndarray, count: int, rng, iterations: int = 40) 
             last = now
             log("  clustering: iteration %d of at most %d, %.0f s spent" % (
                 iteration + 1, iterations, now - started))
-    if not converged:
+    objective = float(np.einsum("ij,ij->i", points, centres[labels]).sum())
+    return labels, centres, {"iterations": iteration + 1, "converged": converged}, objective, last
+
+
+def spherical_kmeans(points: np.ndarray, count: int, rng, iterations: int = 40, restarts: int = 3) -> tuple:
+    """Cluster unit vectors by cosine into exactly `count` non-empty groups.
+
+    Returns (labels, centres, {"iterations", "converged"}). Initialization is
+    k-means++: a point is drawn as the next centre with probability
+    proportional to its squared Euclidean distance to the nearest centre so
+    far, which for unit vectors is 2 (1 - cosine). Runs `restarts`
+    initializations and keeps the clustering with the highest total cosine
+    similarity to its centres. An emptied cluster is reseeded with the point
+    worst served.
+    """
+    total = len(points)
+    if count < 1:
+        raise ValueError("count must be at least 1")
+    if iterations < 1:
+        raise ValueError("iterations must be at least 1")
+    if restarts < 1:
+        raise ValueError("restarts must be at least 1")
+    if count > total:
+        raise ValueError("%d clusters requested from %d points" % (count, total))
+    started = last = time.monotonic()
+    best_result = None
+    for _ in range(restarts):
+        labels, centres, info, objective, last = _kmeans_once(points, count, rng, iterations, started, last)
+        if best_result is None or objective > best_result[3]:
+            best_result = (labels, centres, info, objective)
+    labels, centres, info, _ = best_result
+    if not info["converged"]:
         log("  clustering stopped at its limit of %d iterations with labels still changing" % iterations)
-    return labels, centres, {"iterations": iteration + 1, "converged": converged}
+    return labels, centres, info
 
 
 def spread_order(centres: np.ndarray) -> list:
