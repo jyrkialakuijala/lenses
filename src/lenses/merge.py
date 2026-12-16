@@ -106,9 +106,14 @@ class FindingBook:
         self._next = 0
 
     def resolve(self, cluster_id: int) -> int:
+        root = cluster_id
+        while root in self.folded:
+            root = self.folded[root]
         while cluster_id in self.folded:
-            cluster_id = self.folded[cluster_id]
-        return cluster_id
+            nxt = self.folded[cluster_id]
+            self.folded[cluster_id] = root
+            cluster_id = nxt
+        return root
 
     def add(self, finding: dict, round_index: int) -> tuple:
         """Returns (cluster id, whether a new cluster was created)."""
@@ -119,7 +124,10 @@ class FindingBook:
         scored = []
         for cluster_id in self.by_file.get(finding["file"], ()):
             cluster = self.clusters[cluster_id]
-            decision, text = max(compare(finding, self.findings[m]) for m in cluster.members[:COMPARED_MEMBERS])
+            sample = cluster.members[:COMPARED_MEMBERS]
+            if cluster.verified_member >= 0 and cluster.verified_member not in sample:
+                sample = sample + [cluster.verified_member]
+            decision, text = max(compare(finding, self.findings[m]) for m in sample)
             if decision and cluster.verdict == "refuted":
                 decision = 1  # never join a refuted claim unseen: it may be a different, true one
             if decision:
@@ -140,7 +148,16 @@ class FindingBook:
     def take_pending(self) -> list:
         """Pairs (newer cluster, older cluster) still to be decided."""
         pairs, self.pending = self.pending, []
-        return [(a, b) for a, b in pairs if a in self.clusters and b in self.clusters]
+        out, seen = [], set()
+        for a, b in pairs:
+            a, b = self.resolve(a), self.resolve(b)
+            if a == b or a not in self.clusters or b not in self.clusters:
+                continue
+            pair = (max(a, b), min(a, b))
+            if pair not in seen:
+                seen.add(pair)
+                out.append(pair)
+        return out
 
     def merge(self, first: int, second: int) -> None:
         """Fold the newer of two clusters into the older, following earlier

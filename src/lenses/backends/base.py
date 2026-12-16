@@ -1,5 +1,6 @@
 """What every backend returns and raises, and what command-line backends share."""
 
+import math
 import os
 import signal
 import subprocess
@@ -24,7 +25,7 @@ class BackendError(Exception):
 
     def __init__(self, message: str, cost: float = 0.0, provider_text: str = ""):
         super().__init__(message)
-        self.cost = cost
+        self.cost = finite_cost(cost)
         self.provider_text = provider_text
 
 
@@ -44,6 +45,7 @@ class CommandLineBackend:
         self.timeout_seconds = timeout_seconds
         self.effort = effort
         self._running = set()
+        self._stopped = False
         self._lock = threading.Lock()
 
     def describe(self) -> dict:
@@ -68,12 +70,16 @@ class CommandLineBackend:
     def stop(self) -> None:
         """Kill every call in flight; used when a run is interrupted."""
         with self._lock:
+            self._stopped = True
             running = list(self._running)
         for process in running:
             self._kill(process)
 
     def run(self, command: list, prompt: str) -> tuple:
         """Returns (standard output, standard error, exit status, seconds)."""
+        with self._lock:
+            if self._stopped:
+                raise BackendError("stopped")
         started = time.monotonic()
         try:
             process = subprocess.Popen(
@@ -83,6 +89,9 @@ class CommandLineBackend:
         except OSError as error:
             raise BackendError("cannot start %s: %s" % (self.executable, error))
         with self._lock:
+            if self._stopped:
+                self._kill(process)
+                raise BackendError("stopped")
             self._running.add(process)
         try:
             output, errors = process.communicate(prompt, timeout=self.timeout_seconds)
@@ -105,6 +114,17 @@ class CommandLineBackend:
             with self._lock:
                 self._running.discard(process)
         return output, errors, process.returncode, time.monotonic() - started
+
+
+def finite_cost(value) -> float:
+    """Non-negative finite usage cost, or 0.0 when missing or malformed."""
+    if isinstance(value, bool):
+        return 0.0
+    try:
+        cost = float(value or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+    return cost if math.isfinite(cost) and cost >= 0.0 else 0.0
 
 
 def conforms(data, schema: dict, where: str = "answer") -> str:
@@ -139,7 +159,7 @@ def conforms(data, schema: dict, where: str = "answer") -> str:
     if kind == "integer" and (isinstance(data, bool) or not isinstance(data, int)):
         if not (isinstance(data, float) and data.is_integer()):
             return "%s must be an integer" % where
-    if kind == "number" and (isinstance(data, bool) or not isinstance(data, (int, float))):
+    if kind == "number" and (isinstance(data, bool) or not isinstance(data, (int, float)) or not math.isfinite(data)):
         return "%s must be a number" % where
     if "enum" in schema and data not in schema["enum"]:
         return "%s must be one of %s" % (where, ", ".join(map(str, schema["enum"])))

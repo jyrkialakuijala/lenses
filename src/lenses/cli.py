@@ -13,6 +13,7 @@ work that others hold, 3 when everything is done.
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 import traceback
@@ -21,7 +22,6 @@ from . import __version__
 from .snapshot import STATE_DIRECTORY, Snapshot
 
 DEFAULT_TAXONOMY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "taxonomies", "general.json")
-COMMANDS = ("review", "next", "renew", "done", "release", "status")
 
 
 def positive(text: str) -> int:
@@ -70,7 +70,7 @@ def also_kinds(text: str) -> list:
 
 def not_negative(text: str) -> float:
     value = float(text)
-    if not value >= 0.0 or value == float("inf"):
+    if not math.isfinite(value) or value < 0.0:
         raise argparse.ArgumentTypeError("must be a finite number, 0 or more")
     return value
 
@@ -129,7 +129,9 @@ def protect_state_directory(directory: str) -> None:
 def inside(path: str, root: str):
     """`path` relative to `root` with forward slashes, or None if outside."""
     relative = os.path.relpath(os.path.abspath(path), root)
-    return None if relative.startswith("..") or os.path.isabs(relative) else relative.replace(os.sep, "/")
+    if relative == ".." or relative.startswith(".." + os.sep) or os.path.isabs(relative):
+        return None
+    return relative.replace(os.sep, "/")
 
 
 def command_review(arguments) -> int:
@@ -141,6 +143,8 @@ def command_review(arguments) -> int:
     project = os.path.abspath(arguments.project)
     exclude = list(arguments.exclude)
     run_inside = inside(arguments.run, project)
+    if run_inside == ".":
+        raise SystemExit("--run cannot be the project directory itself: choose a subdirectory or another path")
     if run_inside:  # the run's own outputs are not part of the project
         exclude += [run_inside, run_inside + "/*"]
     if arguments.panel:
@@ -150,10 +154,13 @@ def command_review(arguments) -> int:
             experts = panel_experts(panel)
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise SystemExit("%s: cannot read the panel: %s" % (arguments.panel, error))
+        if not experts:
+            raise SystemExit("%s: the panel has no experts" % arguments.panel)
         source = {"panel": os.path.abspath(arguments.panel), "panel_hash": file_hash(arguments.panel),
                   "topic": panel.get("topic", "")}
-        panel_text = inside(panel.get("written_to", ""), project) if panel.get("written_to") else None
-        if panel_text:
+        written_to = panel.get("written_to")
+        panel_text = inside(written_to, project) if isinstance(written_to, str) and written_to else None
+        if panel_text and panel_text != ".":
             exclude.append(panel_text)  # the bios file is not part of the project
     else:
         experts = taxonomy_experts(load_taxonomy(arguments.taxonomy))
@@ -161,11 +168,12 @@ def command_review(arguments) -> int:
     snapshot = Snapshot.from_directory(project, arguments.scope_chars, exclude)
     if not snapshot.files:
         raise SystemExit("No readable text files in %s" % arguments.project)
-    os.makedirs(arguments.run, exist_ok=True)
     # Before anything in the run directory is changed: it may hold another
     # state of the project, and then nothing of it may be overwritten.
+    check_run_identity(arguments.run, snapshot, write=False)
     gems = languages_of(snapshot.files) if arguments.gems == ["auto"] else arguments.gems
     reminders, gems, also = kept_toolkit(arguments.run, arguments.toolkit, gems, arguments.also)
+    os.makedirs(arguments.run, exist_ok=True)
     check_run_identity(arguments.run, snapshot, reminders, gems, also)
     experts, given = equip(experts, reminders, Rng(arguments.seed), languages=gems, also=also)
     if run_inside:  # it holds a copy of the project and model output: keep it out of commits
@@ -436,7 +444,7 @@ def main(argv=None) -> int:
                         help="how experts are chosen each round")
     review.add_argument("--exclude", action="append", default=[],
                         help="shell pattern of paths to leave out; may be repeated")
-    review.add_argument("--canaries", type=int, default=2,
+    review.add_argument("--canaries", type=whole, default=2,
                         help="false-by-construction claims added to each round's verification, to "
                              "measure the verifier")
     review.add_argument("--no-verify", action="store_true", help="skip verification of new problems")

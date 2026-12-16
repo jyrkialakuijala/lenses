@@ -22,7 +22,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
 from lenses.calls import Caller
-from lenses.cli import BACKENDS, make_backend
+from lenses.cli import BACKENDS, make_backend, positive
 from lenses.merge import cosine, place_relation, text_vector
 from lenses.requests import adjudicate_request
 from lenses.rng import Rng
@@ -59,7 +59,9 @@ def thresholds(shares: list) -> tuple:
     JOIN_SHARE "same", on PAIRS_LEAST pairs or more. Ask from the lower edge
     of the lowest bin in which more than ASK_SHARE of the pairs are "same"."""
     join = None
-    for index, (edge, _, _) in enumerate(shares):
+    for index, (edge, pairs_here, _) in enumerate(shares):
+        if not pairs_here:
+            continue
         above = [(pairs, same) for _, pairs, same in shares[index:] if pairs]
         if sum(pairs for pairs, _ in above) < PAIRS_LEAST:
             break
@@ -73,7 +75,7 @@ def thresholds(shares: list) -> tuple:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("run")
-    parser.add_argument("--per-cell", type=int, default=12)
+    parser.add_argument("--per-cell", type=positive, default=12)
     parser.add_argument("--backend", choices=BACKENDS, default=None,
                         help="default: the backend that made the run")
     parser.add_argument("--model", default=None, help="default: the model that checked the run's findings")
@@ -124,20 +126,21 @@ def main() -> None:
         "adjudicating sampled pairs",
         validate=lambda request, data: isinstance(data.get("same"), list)
         and len(data["same"]) == len(request.meta["pairs"]))
-    labelled = []  # (relation, cosine, same)
+    labelled = {}  # (relation, bin_index) -> list of bool
     for chunk, answer in zip(chunks, answers):
         same = (answer or {}).get("same")
         if not isinstance(same, list) or len(same) != len(chunk):
             continue
-        labelled += [(key[0], pair[0], bool(is_same)) for (key, pair), is_same in zip(chunk, same)]
-    print("%d pairs labelled, %d calls failed.\n" % (len(labelled), len(caller.failures)))
+        for (key, _), is_same in zip(chunk, same):
+            labelled.setdefault(key, []).append(bool(is_same))
+    print("%d pairs labelled, %d calls failed.\n" % (sum(len(v) for v in labelled.values()), len(caller.failures)))
 
     print("Share of pairs the adjudicator called the same problem (sampled pairs / all pairs in the cell):")
     print("%-14s" % "text cosine" + "".join("%22s" % relation for relation in RELATIONS))
     for bin_index in range(len(EDGES) - 1):
         row = "%.2f to %.2f  " % (EDGES[bin_index], min(EDGES[bin_index + 1], 1.0))
         for relation in RELATIONS:
-            got = [same for r, c, same in labelled if r == relation and EDGES[bin_index] <= c < EDGES[bin_index + 1]]
+            got = labelled.get((relation, bin_index), [])
             total = counts.get((relation, bin_index), 0)
             row += "%22s" % ("%3.0f%% (%d / %d)" % (100.0 * sum(got) / len(got), len(got), total) if got else "-")
         print(row)
@@ -147,7 +150,7 @@ def main() -> None:
     for relation in RELATIONS:
         shares = []
         for bin_index in range(len(EDGES) - 1):
-            got = [same for r, c, same in labelled if r == relation and EDGES[bin_index] <= c < EDGES[bin_index + 1]]
+            got = labelled.get((relation, bin_index), [])
             shares.append((EDGES[bin_index], len(got), sum(got)))
         join, ask = thresholds(shares)
         print("  %-10s join from %s, ask from %s  (%d pairs, %d same)" % (

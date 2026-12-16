@@ -106,6 +106,7 @@ class Snapshot:
         show: no excluded or ignored files, no links, no later edits.
         Whatever else is in `directory` from an earlier state of the project
         is removed, so a file since deleted or excluded cannot be read."""
+        os.makedirs(directory, exist_ok=True)
         wanted = {os.path.normpath(os.path.join(directory, *path.split("/"))) for path in self.files}
         for folder, names, file_names in os.walk(directory, topdown=False):
             for name in file_names:
@@ -177,13 +178,20 @@ def split_lines(text: str) -> list:
 
 
 def _list_paths(root: str) -> list:
-    if os.path.isdir(os.path.join(root, ".git")):
+    if os.path.exists(os.path.join(root, ".git")):
         try:
             done = subprocess.run(
-                ["git", "ls-files", "-co", "--exclude-standard"],
+                ["git", "ls-files", "-z", "-co", "--exclude-standard"],
                 cwd=root, capture_output=True, text=True, encoding="utf-8", check=True)
-            return sorted(p for p in done.stdout.splitlines() if os.path.isfile(os.path.join(root, p)))
-        except (OSError, subprocess.CalledProcessError):
+            paths = []
+            for path in done.stdout.split("\0"):
+                if not path:
+                    continue
+                full = os.path.join(root, path)
+                if os.path.islink(full) or os.path.isfile(full):
+                    paths.append(path)
+            return sorted(paths)
+        except (OSError, subprocess.CalledProcessError, UnicodeError):
             pass  # fall back to walking the tree
     paths = []
     for directory, names, file_names in os.walk(root):

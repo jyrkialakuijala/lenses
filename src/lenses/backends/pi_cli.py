@@ -13,8 +13,9 @@ project-local files, and no saved session.
 """
 
 import json
+import re
 
-from .base import BackendError, CommandLineBackend, Response, conforms
+from .base import BackendError, CommandLineBackend, Response, conforms, finite_cost
 from ..calls import log
 
 DEFAULT_MODEL = ""  # pi's own default model
@@ -27,28 +28,56 @@ Your final message must be exactly one JSON object and nothing else: no prose be
 %s"""
 
 
-def extract_object(text: str):
+_FENCE = re.compile(r"```(?:json)?\s*\n?(.*?)```", re.S | re.I)
+
+
+def extract_object(text: str, schema: dict = None):
     """The JSON object in a model's message, tolerating a code fence or a
-    sentence around it. Returns None if there is none."""
+    sentence around it. When several JSON objects appear (for example `{}`
+    in prose before the real answer), prefer a fenced block or one that fits
+    `schema`. Returns None if there is none."""
     text = text.strip()
     try:
-        return json.loads(text)
+        whole = json.loads(text)
+        if isinstance(whole, dict):
+            return whole
     except ValueError:
         pass
+    candidates = []
+    for match in reversed(_FENCE.findall(text)):
+        try:
+            parsed = json.loads(match.strip())
+            if isinstance(parsed, dict):
+                candidates.append(parsed)
+        except ValueError:
+            pass
     decoder = json.JSONDecoder()
     start = text.find("{")
     while start >= 0:
         try:
-            return decoder.raw_decode(text, start)[0]
+            parsed, end = decoder.raw_decode(text, start)
         except ValueError:
             start = text.find("{", start + 1)
-    return None
+            continue
+        if isinstance(parsed, dict):
+            candidates.append(parsed)
+        start = text.find("{", end)
+    if not candidates:
+        return None
+    if schema is not None:
+        for candidate in candidates:
+            if not conforms(candidate, schema):
+                return candidate
+    return candidates[0]
 
 
 class PiCli(CommandLineBackend):
     executable = "pi"
     name = "pi command line"
-    kept_default = ""  # pi's default model as the first answer named it
+
+    def __init__(self, project_root: str, timeout_seconds: float = 900.0, effort: str = ""):
+        super().__init__(project_root, timeout_seconds, effort)
+        self.kept_default = ""  # pi's default model as the first answer named it
 
     def command(self, request) -> list:
         command = [
@@ -61,7 +90,8 @@ class PiCli(CommandLineBackend):
             "--system-prompt", request.system + SCHEMA_INSTRUCTIONS % json.dumps(request.schema),
         ]
         command += ["--tools", READ_ONLY_TOOLS] if request.tools else ["--no-tools"]
-        model = request.model or self.kept_default
+        with self._lock:
+            model = request.model or self.kept_default
         if model:
             command += ["--model", model]
         if self.effort:
@@ -82,21 +112,20 @@ class PiCli(CommandLineBackend):
             if not isinstance(message, dict) or message.get("role") != "assistant":
                 continue
             final = message
-            try:
-                cost += float(((message.get("usage") or {}).get("cost") or {}).get("total") or 0.0)
-            except (TypeError, ValueError, AttributeError):
-                pass
+            usage = message.get("usage")
+            if isinstance(usage, dict) and isinstance(usage.get("cost"), dict):
+                cost += finite_cost(usage["cost"].get("total"))
         if final is None:
             raise BackendError("no answer from %s (exit %d): %s" % (
                 self.executable, status, (errors or output)[-300:].strip()), cost, errors[-300:])
         if final.get("stopReason") in ("error", "aborted"):
+            message = "" if final.get("errorMessage") is None else str(final.get("errorMessage"))[:300]
             raise BackendError("%s stopped with %s: %s" % (
-                self.executable, final["stopReason"], str(final.get("errorMessage", ""))[:300]), cost,
-                str(final.get("errorMessage", ""))[:300])
+                self.executable, final["stopReason"], message), cost, message)
         content = final.get("content")
         text = "".join(block.get("text", "") for block in content if isinstance(block, dict)
                        and block.get("type") == "text") if isinstance(content, list) else ""
-        data = extract_object(text)
+        data = extract_object(text, request.schema)
         if not isinstance(data, dict):
             raise BackendError("the final message holds no JSON object: %s" % text[:200].strip(), cost)
         problem = conforms(data, request.schema)

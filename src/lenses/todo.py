@@ -74,6 +74,8 @@ def write_run(run_directory: str, result: dict) -> None:
 
 def _flat(text) -> str:
     """One line, so model-written text cannot start a heading or a list item."""
+    if text is None:
+        return ""
     return " ".join(str(text).split())
 
 
@@ -180,7 +182,7 @@ class Queue:
         if item_id in claims and item_id not in root:
             found.append(claims[item_id])
         order = {"done": 0, "claimed": 1}
-        found.sort(key=lambda claim: (self._expired(claim, now), order.get(claim["state"], 2)))
+        found.sort(key=lambda claim: (self._expired(claim, now), order.get(claim["state"], 2), -claim.get("time", 0.0)))
         return found[0] if found else None
 
     def _state(self, claims: dict, root: dict, item_id: str, now: float) -> str:
@@ -283,7 +285,7 @@ class Queue:
             with _locked(self.path + ".lock", exclusive=False, create=False):
                 claims = self._read()
         else:
-            claims = {}
+            claims = self._read()
         now = time.time()
         counts = {"open": 0, "claimed": 0, "done": 0}
         for item in items:

@@ -7,7 +7,7 @@ against the schema by the command line itself.
 
 import json
 
-from .base import BackendError, CommandLineBackend, Response
+from .base import BackendError, CommandLineBackend, Response, finite_cost
 
 __all__ = ["BackendError", "ClaudeCli", "Response"]
 
@@ -53,15 +53,12 @@ class ClaudeCli(CommandLineBackend):
                 self.executable, status, (errors or output)[-300:].strip()), 0.0, errors[-300:])
         if not isinstance(envelope, dict):
             raise BackendError("unexpected output from %s" % self.executable)
-        try:
-            cost = float(envelope.get("total_cost_usd") or 0.0)
-        except (TypeError, ValueError):
-            cost = 0.0
+        cost = finite_cost(envelope.get("total_cost_usd"))
         data = envelope.get("structured_output")
         if envelope.get("is_error") or not isinstance(data, dict):
             # With is_error the result is the command line's own error text;
             # without it, it is the model's answer and says nothing about limits.
-            said = str(envelope.get("result", ""))[:300]
+            said = "" if envelope.get("result") is None else str(envelope.get("result"))[:300]
             raise BackendError("%s: %s" % (envelope.get("subtype", "error"), said), cost,
                                said if envelope.get("is_error") else "")
         return Response(data, cost, seconds, request.model)

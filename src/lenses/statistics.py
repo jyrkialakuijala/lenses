@@ -23,7 +23,7 @@ def unseen_estimate(support_counts) -> dict:
     is not a bound here: experts are not exchangeable draws, selection seeks
     novelty, and unmerged duplicates count as singletons.
     """
-    counts = list(support_counts)
+    counts = [c for c in support_counts if c > 0]
     seen = len(counts)
     total = sum(counts)
     singletons = sum(1 for c in counts if c == 1)
@@ -84,6 +84,8 @@ class YieldModel:
 
     def update_round(self, outcomes: list) -> None:
         """`outcomes`: (axis values of one expert, its reward) per expert."""
+        if not outcomes:
+            return
         for arm in list(self.arms.values()) + [self.total]:
             arm.exposure *= self.keep
             arm.reward *= self.keep
@@ -95,11 +97,14 @@ class YieldModel:
             self.total.exposure += 1.0
             self.total.reward += reward
 
-    def add_reward(self, values, reward: float) -> None:
-        """Credit that arrives late: a problem verified in a later round."""
+    def add_reward(self, values, reward: float, age: int = 0) -> None:
+        """Credit that arrives late: a problem verified in a later round.
+        `age` is how many rounds have elapsed since the exposure was recorded,
+        so the reward receives the same decay as its exposure."""
+        scaled = reward * (self.keep ** max(age, 0))
         for value in values:
-            self.arms.setdefault(value, _Arm()).reward += reward
-        self.total.reward += reward
+            self.arms.setdefault(value, _Arm()).reward += scaled
+        self.total.reward += scaled
 
     def mean_yield(self, value) -> float:
         """Shrunk estimate of reward per expert, without the optimism bonus."""
@@ -116,10 +121,34 @@ class YieldModel:
         rate = self.global_rate
         weight = arm.exposure + self.prior_weight
         mean = (arm.reward + self.prior_weight * rate) / weight
-        return (mean + self.optimism * math.sqrt(mean / weight)) / rate
+        return (mean + self.optimism * math.sqrt(max(mean, 0.0) / weight)) / rate
 
     def score(self, values) -> float:
-        score = 1.0
+        """Upper confidence bound of the log-linear relative yield product.
+
+        Combines per-axis relative means multiplicatively and propagates their
+        standard errors in quadrature (first-order delta method), avoiding the
+        exponential (1 + bonus)^K blow-up of multiplying per-axis UCBs across
+        experts that have different numbers of axes (such as pinned vs
+        clustered panel experts).
+        """
+        values = tuple(values)
+        if not values:
+            return 1.0
+        rate = self.global_rate
+        means, ses = [], []
         for value in values:
-            score *= self.relative_yield(value)
-        return score
+            arm = self.arms.get(value, _Arm())
+            weight = arm.exposure + self.prior_weight
+            mean = (arm.reward + self.prior_weight * rate) / weight
+            means.append(mean / rate)
+            ses.append(math.sqrt(max(mean, 0.0) / weight) / rate)
+        point = math.prod(means)
+        variance = 0.0
+        for index, se in enumerate(ses):
+            other = 1.0
+            for j, m in enumerate(means):
+                if j != index:
+                    other *= m
+            variance += (se * other) ** 2
+        return point + self.optimism * math.sqrt(variance)

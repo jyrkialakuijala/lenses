@@ -3,6 +3,7 @@ and a progress line about once a minute."""
 
 import hashlib
 import json
+import math
 import os
 import re
 import tempfile
@@ -11,7 +12,7 @@ import time
 import traceback
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
-from .backends.base import BackendError
+from .backends.base import BackendError, finite_cost
 
 PROGRESS_SECONDS = 60.0
 CACHE_MARK = "lenses_cache"
@@ -28,7 +29,7 @@ def rate_limit_wait(message: str, attempt: int):
     if not _RATE_LIMITED.search(message):
         return None
     hint = _RETRY_IN.search(message)
-    wait = float(hint.group(1)) + 1.0 if hint else 5.0 * 2.0 ** attempt
+    wait = float(hint.group(1)) + 1.0 if hint else 5.0 * 2.0 ** min(max(attempt, 0), 20)
     return min(wait, RATE_LIMIT_WAIT_MOST)
 
 
@@ -90,9 +91,12 @@ class Caller:
         try:
             with open(path, encoding="utf-8") as handle:
                 entry = json.load(handle)
-            if entry.get(CACHE_MARK) == 1 and isinstance(entry.get("data"), dict):
+            raw_usage = entry.get("usage")
+            usage = 0.0 if raw_usage is None else float(raw_usage)
+            if (entry.get(CACHE_MARK) == 1 and isinstance(entry.get("data"), dict)
+                    and not isinstance(raw_usage, bool) and math.isfinite(usage) and usage >= 0.0):
                 return entry
-        except (OSError, ValueError, AttributeError):
+        except (OSError, ValueError, TypeError, AttributeError):
             pass
         try:  # unreadable or foreign: drop it and ask again
             os.remove(path)
@@ -105,7 +109,12 @@ class Caller:
         path = self._path(request)
         entry = self._read(path)
         if entry is not None:
-            return entry["data"], float(entry.get("usage") or 0.0), True, str(entry.get("model") or "")
+            if validate is None or validate(request, entry["data"]):
+                return entry["data"], float(entry.get("usage") or 0.0), True, str(entry.get("model") or "")
+            try:
+                os.remove(path)
+            except OSError:
+                pass
         error, wasted, attempts, limited = None, 0.0, 0, 0
         while attempts < 2:
             # A rate limit holds every call back, not only the one that met it.
@@ -140,7 +149,7 @@ class Caller:
                     log("  a %s call raised %s; the traceback follows, later ones are only counted:\n%s" % (
                         request.kind, type(caught).__name__, traceback.format_exc()))
                 raise BackendError("internal error, %s: %s" % (type(caught).__name__, caught), wasted)
-            usage = response.cost + wasted
+            usage = finite_cost(response.cost) + wasted
             answered = str(getattr(response, "model", "") or "")
             if validate is None or validate(request, response.data):
                 try:

@@ -45,6 +45,8 @@ class Settings:
 
 
 def finite(value, default: float) -> float:
+    if isinstance(value, bool):
+        return default
     try:
         number = float(value)
     except (TypeError, ValueError):
@@ -54,6 +56,8 @@ def finite(value, default: float) -> float:
 
 def clean_text(value, one_line: bool = False) -> str:
     """Model-written text without control characters; titles on one line."""
+    if value is None:
+        return ""
     text = "".join(c for c in str(value) if c in "\n\t" or (ord(c) >= 32 and ord(c) != 127))
     return " ".join(text.split()) if one_line else text.strip()
 
@@ -93,7 +97,9 @@ class Quotes:
         self.text = "\n".join(" ".join(line.split()) for lines in snapshot.files.values() for line in lines)
 
     def has(self, quote) -> bool:
-        wanted = " ".join(str(quote).split())
+        if not isinstance(quote, str):
+            return False
+        wanted = " ".join(quote.split())
         return len(wanted) >= 4 and wanted in self.text
 
 
@@ -101,6 +107,8 @@ def canary_findings(snapshot, rng, count: int) -> list:
     """Claims that are false by construction: each cites a function whose
     name occurs nowhere in the project. A verifier that confirms one did not
     read the code. This measures the easy kind of leniency only."""
+    if count <= 0:
+        return []
     paths = [p for p, lines in snapshot.files.items() if lines]
     everything = "\n".join("\n".join(lines) for lines in snapshot.files.values())
     canaries = []
@@ -127,11 +135,18 @@ def item_id(finding: dict, taken: set) -> str:
     """Stable across reruns and re-ranking: derived from the founding finding."""
     digest = hashlib.sha256(("%s|%d|%s" % (
         finding["file"], finding["line_start"], finding["title"])).encode()).hexdigest()
-    length = 8
-    while "T" + digest[:length] in taken:
-        length += 1
-    taken.add("T" + digest[:length])
-    return "T" + digest[:length]
+    for length in range(8, len(digest) + 1):
+        candidate = "T" + digest[:length]
+        if candidate not in taken:
+            taken.add(candidate)
+            return candidate
+    suffix = 2
+    while True:
+        candidate = "T%s-%d" % (digest[:8], suffix)
+        if candidate not in taken:
+            taken.add(candidate)
+            return candidate
+        suffix += 1
 
 
 def build_items(book: FindingBook) -> tuple:
@@ -141,18 +156,26 @@ def build_items(book: FindingBook) -> tuple:
         members = [book.findings[m] for m in cluster.members]
         best = book.representative(cluster)
         supporters = book.supporters(cluster)
-        severity = pool3(f["severity"] for f in members)
+        # Aggregate per distinct expert first so one expert reporting several
+        # merged findings cannot outvote other experts.
+        by_expert = {}
+        for finding in members:
+            by_expert.setdefault(finding["expert"], []).append(finding)
+        expert_severities = [max(f["severity"] for f in group) for group in by_expert.values()]
+        expert_confidences = [sum(f["confidence"] for f in group) / len(group) for group in by_expert.values()]
+        expert_efforts = [stats.median(rq.EFFORT_SECONDS[f["effort"]] for f in group) for group in by_expert.values()]
+        severity = pool3(expert_severities)
         checked = cluster.verified
         if cluster.verdict in ("confirmed", "uncertain") and 1 <= checked.get("severity", 0) <= 5:
             severity = float(checked["severity"])
-        mean_confidence = sum(f["confidence"] for f in members) / len(members)
+        mean_confidence = sum(expert_confidences) / len(expert_confidences)
         # Agreement raises belief, but experts share blind spots: count sqrt(n).
         belief = 1.0 - (1.0 - 0.7 * mean_confidence) ** math.sqrt(len(supporters))
         if cluster.verdict == "confirmed":
             belief = max(belief, 0.9)
         elif cluster.verdict == "uncertain":
             belief *= 0.6
-        effort_seconds = stats.median(rq.EFFORT_SECONDS[f["effort"]] for f in members)
+        effort_seconds = stats.median(expert_efforts)
         start, end = best["line_start"], best["line_end"]
         if cluster.verdict == "confirmed" and checked.get("line_start", 0) > 0:
             start, end = checked["line_start"], checked["line_end"]
@@ -214,8 +237,44 @@ def apply_plan(items: list, plan: dict) -> None:
     unknown ids and any edge that would close a cycle."""
     by_id = {item["id"]: item for item in items}
     for pair in plan.get("duplicates") or []:
-        if isinstance(pair, dict) and pair.get("keep") in by_id and pair.get("drop") in by_id:
+        if (isinstance(pair, dict) and isinstance(pair.get("keep"), str) and isinstance(pair.get("drop"), str)
+                and pair["keep"] in by_id and pair["drop"] in by_id):
             mark_duplicate(by_id, pair["keep"], pair["drop"])
+
+    def reaches(start: str, goal: str) -> bool:
+        stack, seen = [root_of(by_id, start)["id"]], set()
+        while stack:
+            node = stack.pop()
+            if node == goal:
+                return True
+            if node not in seen:
+                seen.add(node)
+                stack.extend(root_of(by_id, b)["id"] for b in by_id[node]["blocked_by"] if b in by_id)
+        return False
+
+    for edge in plan.get("blocked_by") or []:
+        if (not isinstance(edge, dict) or not isinstance(edge.get("item"), str)
+                or not isinstance(edge.get("depends_on"), str)
+                or edge["item"] not in by_id or edge["depends_on"] not in by_id):
+            continue
+        item, needs = root_of(by_id, edge["item"]), root_of(by_id, edge["depends_on"])
+        if item is needs or needs["id"] in item["blocked_by"] or reaches(needs["id"], item["id"]):
+            continue
+        item["blocked_by"].append(needs["id"])
+
+
+def settle_duplicates(items: list) -> None:
+    """Point every duplicate at its root, transfer its blockers to the root,
+    and drop edges to duplicates or cycles."""
+    by_id = {item["id"]: item for item in items}
+    for item in items:
+        if "duplicate_of" in item:
+            root = root_of(by_id, item["id"])
+            item["duplicate_of"] = root["id"]
+            if item["blocked_by"]:
+                root["blocked_by"].extend(item["blocked_by"])
+            item["blocked_by"] = []
+    settled = {item["id"]: [] for item in items}
 
     def reaches(start: str, goal: str) -> bool:
         stack, seen = [start], set()
@@ -225,30 +284,16 @@ def apply_plan(items: list, plan: dict) -> None:
                 return True
             if node not in seen:
                 seen.add(node)
-                stack.extend(by_id[node]["blocked_by"])
+                stack.extend(settled[node])
         return False
 
-    for edge in plan.get("blocked_by") or []:
-        if not isinstance(edge, dict) or edge.get("item") not in by_id or edge.get("depends_on") not in by_id:
-            continue
-        item, needs = root_of(by_id, edge["item"]), root_of(by_id, edge["depends_on"])
-        if item is needs or needs["id"] in item["blocked_by"] or reaches(needs["id"], item["id"]):
-            continue
-        item["blocked_by"].append(needs["id"])
-
-
-def settle_duplicates(items: list) -> None:
-    """Point every duplicate at its root and drop edges to duplicates."""
-    by_id = {item["id"]: item for item in items}
     for item in items:
-        if "duplicate_of" in item:
-            item["duplicate_of"] = root_of(by_id, item["id"])["id"]
-            item["blocked_by"] = []
-    for item in items:
-        blockers = []
+        blockers = settled[item["id"]]
         for blocker in item["blocked_by"]:
+            if blocker not in by_id:
+                continue
             blocker = root_of(by_id, blocker)["id"]
-            if blocker != item["id"] and blocker not in blockers:
+            if blocker != item["id"] and blocker not in blockers and not reaches(blocker, item["id"]):
                 blockers.append(blocker)
         item["blocked_by"] = blockers
 
@@ -284,7 +329,8 @@ def kept_toolkit(run_directory: str, count, languages, also) -> tuple:
     kept = int(stored.get("toolkit", 0)), list(stored.get("gems", [])), list(stored.get("also", []))
     asked = (kept[0] if count is None else count, kept[1] if languages is None else list(languages),
              kept[2] if also is None else list(also))
-    if asked != kept and (asked[0] or kept[0]):
+    same = asked[0] == kept[0] and set(asked[1]) == set(kept[1]) and set(asked[2]) == set(kept[2])
+    if not same and (asked[0] or kept[0]):
         def said(setting):
             return "--toolkit %d --gems %s --also %s" % (
                 setting[0], ",".join(setting[1]) or "none", ",".join(setting[2]) or "none")
@@ -293,7 +339,8 @@ def kept_toolkit(run_directory: str, count, languages, also) -> tuple:
     return kept
 
 
-def check_run_identity(run_directory: str, snapshot, toolkit_count: int = 0, gems=(), also=()) -> None:
+def check_run_identity(run_directory: str, snapshot, toolkit_count: int = 0, gems=(), also=(),
+                       write: bool = True) -> None:
     """One run directory holds one state of one project. Cached answers are
     about that state, so a different state needs a new directory."""
     path = os.path.join(run_directory, "run.json")
@@ -305,7 +352,7 @@ def check_run_identity(run_directory: str, snapshot, toolkit_count: int = 0, gem
                 "%s holds a review of project state %s, but the project is now %s. Cached answers "
                 "would be about the old state: use a new --run directory." % (
                     run_directory, earlier, snapshot.digest))
-    else:
+    elif write:
         write_atomically(path, json.dumps({"project_digest": snapshot.digest, "created": time.time(),
                                            "toolkit": toolkit_count, "gems": list(gems),
                                            "also": list(also)}))
@@ -413,7 +460,8 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
             failures_before = len(caller.failures)
             answers = caller.map(
                 [rq.review_request(snapshot, expert, scopes[scope], settings.model)
-                 for expert, scope in points], "round %d reviews" % round_index)
+                 for expert, scope in points], "round %d reviews" % round_index,
+                validate=lambda request, data: isinstance(data.get("findings"), list))
 
             succeeded, founded = [], {}  # founded: cluster id -> point values
             for (expert, scope), answer in zip(points, answers):
@@ -491,7 +539,7 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
                     cluster.verified_member = target["index"]
                     cluster.verified = {"reason": reason, "quote": quote, "line_start": start,
                                         "line_end": end,
-                                        "severity": int(finite(check.get("severity"), 0.0))}
+                                        "severity": int(round(finite(check.get("severity"), 0.0)))}
                     if verdict == "refuted":
                         continue
                     weight = 0.5 if verdict == "uncertain" else 1.0
@@ -506,17 +554,22 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
                         reward[cluster_id] = book.representative(book.clusters[cluster_id])["severity"] / 5.0
 
             # Reward the founders: this round's through the round update,
-            # earlier rounds' (verified late) as late credit.
-            round_reward = {}
+            # earlier rounds' (verified late) as late credit decayed by age so
+            # reward and exposure decay stay aligned.
+            round_reward, late_rewards = {}, []
             for cluster_id, amount in reward.items():
                 values = founder_values.get(cluster_id)
                 if values is None:
                     continue
                 if cluster_id in founded:
-                    round_reward[values] = round_reward.get(values, 0.0) + amount
+                    founder = book.clusters[cluster_id].founder
+                    round_reward[founder] = round_reward.get(founder, 0.0) + amount
                 else:
-                    model.add_reward(values, amount)
-            model.update_round([(values, round_reward.get(values, 0.0)) for _, values in succeeded])
+                    age = max(round_index - book.clusters[cluster_id].round, 0)
+                    late_rewards.append((values, amount, age))
+            model.update_round([(values, round_reward.get(name, 0.0)) for name, values in succeeded])
+            for values, amount, age in late_rewards:
+                model.add_reward(values, amount, age=age)
             smoothed = rate.update(new_this_round, len(succeeded))
 
             unseen = unseen_estimate(len(book.supporters(c)) for c in live_clusters())
@@ -562,7 +615,9 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
             verdicts = caller.map(
                 [rq.adjudicate_request([(book.findings[a["shown_finding"]], book.findings[b["shown_finding"]])
                                         for a, b in chunk], check_model) for chunk in chunks],
-                "duplicates across files")
+                "duplicates across files",
+                validate=lambda request, data: isinstance(data.get("same"), list)
+                and len(data["same"]) == len(request.meta["pairs"]))
             item_by_id = {item["id"]: item for item in items}
             for chunk, verdict in zip(chunks, verdicts):
                 same = (verdict or {}).get("same")
@@ -571,10 +626,14 @@ def review_project(snapshot, experts: list, backend, settings: Settings, run_dir
                         if is_same is True:
                             mark_duplicate(item_by_id, first["id"], second["id"])
             open_items = [item for item in items if "duplicate_of" not in item]
-            chunks = [open_items[i:i + settings.plan_chunk]
-                      for i in range(0, len(open_items), max(settings.plan_chunk, 2))]
+            step = max(settings.plan_chunk, 2)
+            chunks = [open_items[i:i + step] for i in range(0, len(open_items), step)]
+            if len(chunks) >= 2 and len(chunks[-1]) == 1:
+                chunks[-2].extend(chunks.pop())
             plans = caller.map([rq.plan_request(chunk, check_model) for chunk in chunks if len(chunk) > 1],
-                               "planning")
+                               "planning",
+                               validate=lambda request, data: isinstance(data.get("blocked_by"), list)
+                               and isinstance(data.get("duplicates"), list))
             for plan in plans:
                 if plan:
                     apply_plan(items, plan)

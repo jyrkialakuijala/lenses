@@ -219,10 +219,12 @@ def assign_names(answer: dict, origins: tuple, count: int, rng, reserved=()) -> 
     origin and gender, none of them a `reserved` name."""
     pools = []
     for entry in answer.get("origins") or []:
-        origin = str(entry.get("origin", "")).strip()
-        family = [str(n).strip() for n in entry.get("family") or [] if str(n).strip()]
+        if not isinstance(entry, dict):
+            continue
+        origin = str(entry.get("origin") or "").strip()
+        family = [str(n).strip() for n in entry.get("family") or [] if n is not None and str(n).strip()]
         for gender, key in (("female", "female_given"), ("male", "male_given")):
-            given = [str(n).strip() for n in entry.get(key) or [] if str(n).strip()]
+            given = [str(n).strip() for n in entry.get(key) or [] if n is not None and str(n).strip()]
             names = ["%s %s" % (g, f) for g in dict.fromkeys(given) for f in dict.fromkeys(family)]
             rng.shuffle(names)
             if origin and names:
@@ -267,12 +269,12 @@ def clean_axes(axes: dict) -> dict:
     for axis in AXES:
         seen, values = set(), []
         for value in axes.get(axis) or []:
-            name = str(value.get("name", "")).strip() if isinstance(value, dict) else ""
+            name = str(value.get("name") or "").strip() if isinstance(value, dict) else ""
             if not name or name.lower() in seen:
                 continue
             seen.add(name.lower())
             values.append({"id": "%s%02d" % (axis[0], len(values) + 1), "name": name,
-                           "text": str(value.get("text", "")).strip()})
+                           "text": str(value.get("text") or "").strip()})
         if not values:
             raise RuntimeError("The model returned no usable %s; run again." % axis)
         if axis == "backgrounds":  # the required ones are there whatever the model wrote
@@ -391,14 +393,21 @@ def promote_required(design: list, groups: list, position: int, required: list, 
     member with that value that is closest (by cosine) to its own centre.
     `closeness` holds each member's cosine to its centre, in step with
     `groups`. Returns the values that no cluster could supply."""
+    required_set = set(required)
+    counts = {}
+    for group in groups:
+        current = design[group[0]][position]
+        if current in required_set:
+            counts[current] = counts.get(current, 0) + 1
     impossible = []
     for value in required:
-        if any(design[group[0]][position] == value for group in groups):
+        if counts.get(value, 0) > 0:
             continue
         best = None
         for index, group in enumerate(groups):
-            if design[group[0]][position] in required:
-                continue  # do not take a centre away from another required value
+            current = design[group[0]][position]
+            if current in required_set and counts.get(current, 0) <= 1:
+                continue  # do not take away the last centre of another required value
             for rank, member in enumerate(group):
                 if design[member][position] == value:
                     if best is None or closeness[index][rank] > best[0]:
@@ -408,6 +417,10 @@ def promote_required(design: list, groups: list, position: int, required: list, 
             impossible.append(value)
             continue
         _, index, rank = best
+        previous = design[groups[index][0]][position]
+        if previous in required_set:
+            counts[previous] -= 1
+        counts[value] = counts.get(value, 0) + 1
         groups[index].insert(0, groups[index].pop(rank))
         closeness[index].insert(0, closeness[index].pop(rank))
     return impossible
@@ -441,10 +454,13 @@ def usable_bios(answer, wanted: set, embedder) -> dict:
     for entry in entries if isinstance(entries, list) else []:
         if not isinstance(entry, dict):
             continue
-        number, bio = entry.get("number"), " ".join(str(entry.get("bio", "")).split())
+        number = entry.get("number")
+        if isinstance(number, bool) or not isinstance(number, int):
+            continue
+        bio = " ".join(str(entry.get("bio") or "").split())
         if number in wanted and number not in usable and len(bio.split()) >= BIO_WORDS_LEAST \
                 and bio_fits(embedder, bio):
-            usable[number] = {"title": " ".join(str(entry.get("title", "")).split()), "bio": bio}
+            usable[number] = {"title": " ".join(str(entry.get("title") or "").split()), "bio": bio}
     return usable
 
 
@@ -463,10 +479,12 @@ def names_usable(answer, count: int, reserved=()) -> bool:
     names = set()
     try:
         for entry in answer.get("origins") or []:
-            family = {str(n).strip() for n in entry.get("family") or []} - {""}
+            if not isinstance(entry, dict):
+                continue
+            family = {str(n).strip() for n in entry.get("family") or [] if n is not None} - {""}
             for key in ("female_given", "male_given"):
-                given = {str(n).strip() for n in entry.get(key) or []} - {""}
-                if str(entry.get("origin", "")).strip():
+                given = {str(n).strip() for n in entry.get(key) or [] if n is not None} - {""}
+                if str(entry.get("origin") or "").strip():
                     names.update("%s %s" % (g, f) for g in given for f in family)
     except (AttributeError, TypeError):
         return False
@@ -611,9 +629,14 @@ def generate_panel(topic: str, count: int, snapshot, backend, embedder, model: s
         panel.append(entry)
 
     # Back from text to the space: does each bio land in the cluster it was written for?
+    # Re-centre bios by their own mean before projecting onto the candidate
+    # principal components, removing the constant format shift between
+    # structured candidate texts and narrative prose bios.
     bio_vectors = embedder.embed([expert["bio"] for expert in panel], "bios")
     clustered_vectors = bio_vectors[len(pinned):]
-    landed, _ = nearest(space.project(clustered_vectors), clustered["centres"])
+    projected_bios = (space.project_centred(clustered_vectors)
+                      if hasattr(space, "project_centred") else space.project(clustered_vectors))
+    landed, _ = nearest(projected_bios, clustered["centres"])
     home = landed == np.arange(count)
     for expert, cluster in zip(panel[len(pinned):], landed):
         expert["lands_in"] = int(cluster) + 1 + len(pinned)
@@ -638,12 +661,13 @@ def nearest_neighbours(vectors: np.ndarray, chunk: int = 2048) -> dict:
     any two English texts are close before that): how redundant the panel is."""
     if len(vectors) < 2:
         return {"median": 0.0, "largest": 0.0}
-    vectors = vectors - vectors.mean(axis=0)
-    vectors = vectors / np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-12)
-    nearest = np.empty(len(vectors), dtype=np.float32)
-    for start in range(0, len(vectors), chunk):
-        similarity = vectors[start:start + chunk] @ vectors.T
-        similarity[np.arange(similarity.shape[0]), np.arange(start, start + similarity.shape[0])] = -1.0
+    centred = np.asarray(vectors, dtype=np.float64)
+    centred = centred - centred.mean(axis=0)
+    centred = centred / np.maximum(np.linalg.norm(centred, axis=1, keepdims=True), 1e-12)
+    nearest = np.empty(len(centred), dtype=np.float64)
+    for start in range(0, len(centred), chunk):
+        similarity = centred[start:start + chunk] @ centred.T
+        similarity[np.arange(similarity.shape[0]), np.arange(start, start + similarity.shape[0])] = -np.inf
         nearest[start:start + chunk] = similarity.max(axis=1)
     return {"median": float(np.median(nearest)), "largest": float(nearest.max())}
 
