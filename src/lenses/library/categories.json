@@ -2741,5 +2741,257 @@
    "name": "Information theory in learning",
    "scope": "entropy and cross-entropy, Kullback-Leibler divergence, mutual information, minimum description length, rate-distortion, information bottleneck, evidence lower bound"
   }
+ ],
+ "human_factors": [
+  {
+   "id": "working-memory",
+   "name": "Working memory and capacity limits",
+   "scope": "Baddeley's multicomponent model, Cowan's capacity limit, chunking, modality buffers, decay vs interference, cognitive offloading, serial position, articulatory suppression, dual-task bottlenecks"
+  },
+  {
+   "id": "long-term-memory",
+   "name": "Long-term memory, encoding and retrieval",
+   "scope": "episodic, semantic and procedural memory systems, spacing and testing effects, levels of processing, forgetting curves, interference, recognition over recall, schemas, encoding specificity, reconstructive memory"
+  },
+  {
+   "id": "attention-vigilance",
+   "name": "Attention, selection and vigilance",
+   "scope": "selective filtering, inattentional and change blindness, attentional blink, cocktail party effect, vigilance decrement, exogenous vs endogenous orienting, banner blindness, visual search modes, mind wandering"
+  },
+  {
+   "id": "cognitive-load",
+   "name": "Cognitive load, multitasking and task switching",
+   "scope": "intrinsic, extraneous and germane load, task-switching costs, attention residue, interruption recovery, split-attention and redundancy effects, expertise reversal, automation complacency, alarm and decision fatigue"
+  },
+  {
+   "id": "heuristics-biases",
+   "name": "Heuristics and cognitive biases in judgment",
+   "scope": "anchoring, availability and representativeness heuristics, confirmation bias, framing, sunk-cost fallacy, base-rate neglect, conjunction fallacy, hindsight bias, Dunning-Kruger calibration error"
+  },
+  {
+   "id": "decision-risk",
+   "name": "Decision making, risk and uncertainty",
+   "scope": "prospect theory, loss aversion, hyperbolic discounting, status quo bias, choice overload, satisficing, default effect, ambiguity aversion, probability weighting, affective forecasting errors"
+  },
+  {
+   "id": "mental-models",
+   "name": "Mental models, learning and skill acquisition",
+   "scope": "mental vs conceptual models, Dreyfus skill stages, automaticity, negative transfer, functional fixedness, Einstellung effect, deliberate practice, analogical transfer, instructional scaffolding, progressive mastery"
+  },
+  {
+   "id": "reasoning-problem-solving",
+   "name": "Reasoning, logic and causal inference",
+   "scope": "Wason selection task, belief bias, abductive vs deductive reasoning, fundamental attribution error, counterfactual reasoning, mental simulation, means-ends analysis, incubation and insight, illusion of explanatory depth, narrative fallacy"
+  },
+  {
+   "id": "language-reading",
+   "name": "Language comprehension and reading cognition",
+   "scope": "saccades and fixations, parafoveal preview, garden-path sentences, lexical ambiguity, syntactic nesting, negation and passive-voice costs, domain jargon load, discourse coherence, dual-coding theory"
+  },
+  {
+   "id": "metacognition-emotion",
+   "name": "Metacognition, emotion and stress in cognition",
+   "scope": "Yerkes-Dodson arousal curve, acute stress tunnel vision, overconfidence calibration, processing fluency illusion, mood-congruent memory, psychological safety, cognitive reappraisal, flow state, sleep deprivation, fluency-driven illusion of competence"
+  },
+  {
+   "id": "pointing-motor-laws",
+   "name": "Pointing, motor control and quantitative UI laws",
+   "scope": "Fitts's law, steering law, Hick-Hyman law, screen edges, touch target sizing, motor chunking, dragging, pointer gain, thumb zones, palm rejection"
+  },
+  {
+   "id": "affordances-feedback",
+   "name": "Affordances, signifiers and system feedback",
+   "scope": "perceived affordances, signifiers, natural mapping, Doherty threshold, response-time limits, skeleton screens, optimistic UI, feedforward, system status, micro-interactions"
+  },
+  {
+   "id": "error-prevention",
+   "name": "Human error taxonomy and error-tolerant interfaces",
+   "scope": "slips versus mistakes, Rasmussen SRK framework, mode errors, post-completion errors, capture errors, forcing functions, confirmation habituation, undo, error recovery, safe defaults"
+  },
+  {
+   "id": "navigation-ia",
+   "name": "Information architecture, navigation and search",
+   "scope": "information scent, berrypicking, menu breadth versus depth, breadcrumbs, faceted search, progressive disclosure, spatial constancy, recognition over recall, card sorting, orphan states"
+  },
+  {
+   "id": "visual-hierarchy",
+   "name": "Visual layout, hierarchy and typography in UI",
+   "scope": "Gestalt proximity and common region, figure-ground separation, F-pattern and Z-pattern scanning, typographic measure, line-height, active whitespace, alignment grids, tabular numerals, visual crowding, responsive reflow"
+  },
+  {
+   "id": "forms-input",
+   "name": "Forms, data entry and validation UX",
+   "scope": "inline versus submit validation, error locality, input masking, permissive parsing, HTML autocomplete, multi-step wizards, preserving input, tab order, smart defaults, destructive button separation"
+  },
+  {
+   "id": "notifications-interruptions",
+   "name": "Notifications, alerts and attention ethics",
+   "scope": "notification salience hierarchy, cry-wolf effect, batching and quiet hours, modal versus non-modal, toast auto-dismissal, deceptive patterns, variable-ratio hooks, protective friction, undoable notifications, contextual permissions"
+  },
+  {
+   "id": "trust-explainability",
+   "name": "Human-AI interaction, automation and trust calibration",
+   "scope": "Bainbridge ironies of automation, automation bias, algorithm aversion, calibrated uncertainty, explainability versus rationalization, human-in-the-loop complacency, perceived reliability, automation handoff, provenance grounding, anthropomorphism"
+  },
+  {
+   "id": "collaborative-ui",
+   "name": "Collaborative, asynchronous and multi-user interfaces",
+   "scope": "presence cues, optimistic concurrency conflicts, audit trails, notification storms, shared mental models, locking visibility, permission models, collaborative undo, social-proof herding, abuse reporting"
+  },
+  {
+   "id": "usability-evaluation",
+   "name": "Usability testing, metrics and UX research pitfalls",
+   "scope": "think-aloud reactivity, Hawthorne effect, survivorship bias, success versus satisfaction, System Usability Scale, novelty effect, local-maximum hill-climbing, five-user caveat, self-report versus telemetry, proxy testing"
+  },
+  {
+   "id": "anxiety-panic",
+   "name": "Anxiety disorders, panic and threat hypervigilance",
+   "scope": "intolerance of uncertainty, panic-attack sensory triggers, artificial countdown-timer distress, catastrophic error phrasing, trapped flows and agoraphobic exit need, social-anxiety barriers in live interaction, threat hypervigilance to red/alarm cues, reassurance-seeking loops, avoidance of opaque tasks, predictability and calm confirmation"
+  },
+  {
+   "id": "depression-anhedonia",
+   "name": "Depression, anhedonia and executive fatigue",
+   "scope": "psychomotor retardation, high activation-energy barrier, anhedonia and gamification backfire, negative cognitive triad and self-blame, depressive decision paralysis, guilt-inducing retention nudges, circadian and nocturnal usage patterns, fragmented multi-session resumption, cognitive slowing under time pressure, compassionate empty/error states"
+  },
+  {
+   "id": "adhd-executive",
+   "name": "ADHD and executive function differences",
+   "scope": "time blindness and duration estimation, working-memory drop-off across steps, hyperfocus and transition friction, novelty/distraction capture by motion, task-initiation paralysis, visual-clutter sensory overload, impulsive irreversible actions, externalized persistent checklists, chunked micro-milestones, audio/animation distractors"
+  },
+  {
+   "id": "autism-sensory",
+   "name": "Autism spectrum, literalism and sensory processing",
+   "scope": "literal interpretation of idioms and sarcasm, sensory hypersensitivity to flicker/sound/motion, distress from unannounced UI changes, explicit rules and predictable structure, ambiguous social cues and emoji/avatars, monotropism and single-track focus, clear reversible exit paths, explicit system state labels, self-paced interaction, unambiguous literal error messages"
+  },
+  {
+   "id": "ocd-compulsion",
+   "name": "OCD, intrusive thoughts and compulsive checking",
+   "scope": "compulsive checking from ambiguous save states, badge-count and completion anxiety, irreversibility and contamination fears, reassurance-seeking UI loops, streak-loss distress, durable confirmation receipts, hiding unread counters and badges, intrusive-thought triggers in auto-suggestions, perfectionism paralysis on drafts, transparent undo and version history"
+  },
+  {
+   "id": "trauma-ptsd",
+   "name": "Trauma, PTSD and hyperarousal in interfaces",
+   "scope": "startle reflex to sudden audio or popups, unwarned distressing content and content warnings, loss-of-agency and coercive flow distress, dissociation and spatial disorientation, hyperarousal information overload, quick-exit/safe-escape patterns, explicit granular consent flows, trauma-informed non-punitive error tone, stalking and shared-device privacy risks, memory gaps across stressful sessions"
+  },
+  {
+   "id": "psychosis-bipolar",
+   "name": "Psychotic disorders, mania and reality testing",
+   "scope": "persecutory ideation from opaque tracking, ideas of reference from uncanny recommendations, manic impulsive spending and posting, voluntary cooling-off periods and limits, thought disorder and dense prose walls, disorienting synthetic audio/visual effects, clear provenance of automated vs human messages, circadian sleep protection during hypomania, simple grounded navigation, recovery-safe account pause controls"
+  },
+  {
+   "id": "dyslexia-learning",
+   "name": "Dyslexia, dyscalculia and learning differences",
+   "scope": "phonological decoding overhead, visual crowding and justified-text rivers, letter-mirroring confusions (b/d/p/q), short left-aligned line lengths, dyscalculia and raw number tables vs visual scales, dysgraphia and voice/autocomplete entry, orthographic irregularity barriers, spelling-tolerant fuzzy search, text-to-speech and synchronized highlighting, avoiding all-caps and italic blocks"
+  },
+  {
+   "id": "blindness-screen-readers",
+   "name": "Blindness, low vision and screen-reader interaction",
+   "scope": "semantic landmarks and heading hierarchy, ARIA live regions, focus management, alt text, table headers, accessible names, DOM order, skip links, custom widget keyboard contracts, verbosity fatigue"
+  },
+  {
+   "id": "low-vision-color",
+   "name": "Low vision, magnification and color vision deficiency",
+   "scope": "WCAG contrast and APCA, 400% zoom reflow, magnifier tunnel vision, color vision deficiency, non-color encoding, forced-colors mode, dark-mode halation, photophobia, relative font scaling, non-text contrast"
+  },
+  {
+   "id": "deaf-hard-of-hearing",
+   "name": "Deafness, hard-of-hearing and auditory accessibility",
+   "scope": "closed captions vs transcripts, non-speech audio descriptions, sign languages as first languages, visual and haptic alerts, audio CAPTCHA and voice 2FA barriers, speech-to-noise ratio, video latency, mono downmix, cochlear implants, loudness normalization"
+  },
+  {
+   "id": "motor-mobility",
+   "name": "Motor impairments, tremor and alternative input",
+   "scope": "keyboard operability, focus indicators, switch scanning, eye-tracking dwell click, voice-control label matching, tremor-tolerant targets, drag-and-drop alternatives, adjustable timeouts, sticky keys and chorded shortcuts, double-tap debouncing"
+  },
+  {
+   "id": "neurological-vestibular",
+   "name": "Vestibular disorders, seizures and neurological conditions",
+   "scope": "photosensitive epilepsy 3-Hz threshold, parallax and vestibular motion, prefers-reduced-motion, migraine photophobia, aphasia plain language, post-concussion intolerance, chronic fatigue pacing, Parkinson's barriers, hemianopia field loss, episodic variable capacity"
+  },
+  {
+   "id": "aging-lifespan",
+   "name": "Cognitive and sensory aging across the lifespan",
+   "scope": "presbyopia, ocular lens yellowing, declining contrast sensitivity, presbycusis hearing loss, slower motor precision, crystallized vs fluid intelligence, divided-attention bandwidth, generational mental models, unlabeled icon ambiguity, workflow fatigue"
+  },
+  {
+   "id": "situational-assistive",
+   "name": "Situational impairments, assistive tech and universal design",
+   "scope": "sunlight glare and one-handed mobile use, noisy and mute environments, low-bandwidth and offline resilience, curb-cut effect, braille display line lengths, assistive-tech coexistence, accessibility tree parity, automated checker blind spots, progressive enhancement, dignity and opt-in disclosure"
+  },
+  {
+   "id": "analytic-holistic",
+   "name": "Analytic versus holistic cognition across cultures",
+   "scope": "field dependence, focal vs background attention, taxonomic vs thematic categorization, dialectical reasoning, causal attribution, linear vs cyclical change, eye-tracking scan differences, family-resemblance sorting, context-rich visuals, trade-off framing"
+  },
+  {
+   "id": "context-communication",
+   "name": "High-context versus low-context communication",
+   "scope": "Hall's context spectrum, implicit vs explicit errors, face-saving critique, politeness registers and honorifics, silence and turn-taking, indirect refusal, UI formality gradients, portal density, institutional apologies, deductive vs inductive structure"
+  },
+  {
+   "id": "scripts-directionality",
+   "name": "Writing systems, reading direction and spatial layout",
+   "scope": "RTL layout mirroring, Unicode BiDi pitfalls, icon mirroring rules, CJK glyph density, vertical scripts, diacritic line-height clipping, Unicode collation, IME composition events, complex script shaping, translation text expansion"
+  },
+  {
+   "id": "time-space-number",
+   "name": "Cultural concepts of time, space and numeracy",
+   "scope": "monochronic vs polychronic time, spatial-temporal metaphors, spatial reference frames, non-Gregorian calendars, week-start days, numeric date ambiguity, decimal separators and lakh/crore, non-Western numerals, currency formatting, 12h vs 24h clocks"
+  },
+  {
+   "id": "color-symbol-metaphor",
+   "name": "Cultural semiotics of color, symbols and metaphors",
+   "scope": "cross-cultural color symbolism, financial color inversion, hand-gesture taboos, animal and religious icons, office desktop metaphor limits, grading-mark inversions, emoji drift, photographic gaze norms, sonic connotations, minimalism vs density"
+  },
+  {
+   "id": "names-identity-social",
+   "name": "Names, identity, privacy and social norms",
+   "scope": "falsehoods about names, family-name-first ordering, patronymics and compound surnames, mononyms and length limits, transliteration instability, gendered titles, collective privacy models, power distance in UI, trust cues, reciprocity and status mechanics"
+  },
+  {
+   "id": "multilingual-literacy",
+   "name": "Multilingual cognition, translation and literacy variation",
+   "scope": "code-switching and mixed-script input, L2 working-memory overhead, idiom untranslatability, string concatenation bugs, ICU MessageFormat pluralization, functional vs digital literacy, oral-first populations, low-resource LLM/ASR bias, orthographic depth, cultural localization"
+  },
+  {
+   "id": "visual-psychophysics",
+   "name": "Visual psychophysics, luminance and contrast",
+   "scope": "Quantitative laws of brightness, contrast sensitivity, luminance adaptation, flicker, glare, and perceptual tonal encoding."
+  },
+  {
+   "id": "color-vision",
+   "name": "Color science, trichromacy and perceptual color spaces",
+   "scope": "Cone physiology, metamerism, opponent channels, appearance shifts, uniform color spaces, and chromatic resolution limits."
+  },
+  {
+   "id": "spatial-motion-vision",
+   "name": "Spatial vision, depth and motion perception",
+   "scope": "Acuity falloff, peripheral crowding, stereoscopic and monocular depth, motion processing, optic flow, and eye-movement dynamics."
+  },
+  {
+   "id": "auditory-psychoacoustics",
+   "name": "Auditory psychophysics and psychoacoustics",
+   "scope": "Loudness contours, critical bands, auditory masking, differential thresholds, spatial localization, pitch, roughness, and compression fatigue."
+  },
+  {
+   "id": "speech-auditory-scene",
+   "name": "Speech perception and auditory scene analysis",
+   "scope": "Auditory streaming, cocktail-party unmasking, speech acoustics, audiovisual speech fusion, ambient adaptation, reverberation, and sonic UI."
+  },
+  {
+   "id": "haptics-proprioception",
+   "name": "Touch, haptics, proprioception and kinesthesia",
+   "scope": "Cutaneous mechanoreceptors, vibrotactile sensitivity, spatial acuity, force feedback, proprioception, tactile latency, thermal cues, and ergonomics."
+  },
+  {
+   "id": "multisensory-integration",
+   "name": "Multisensory integration and temporal binding",
+   "scope": "Temporal binding windows, asymmetric AV sync, spatial capture, Bayesian cue fusion, cross-modal correspondences, and sensory conflict."
+  },
+  {
+   "id": "time-numeral-data-perception",
+   "name": "Perception of time, magnitude and data visualization",
+   "scope": "Graphical decoding accuracy, area and number scaling, subitizing, duration illusions, progress pacing, and chart distortion."
+  }
  ]
 }

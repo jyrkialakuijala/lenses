@@ -1,6 +1,7 @@
 """Reminders dealt to each expert: a few algorithms and coding gems, and on
-request anti-patterns, performance rules, laws of physics and machine
-learning methods.
+request anti-patterns, performance rules, laws of physics, machine learning
+methods, and human factors (cognition, UI, mental health, accessibility,
+cross-cultural information processing and perception).
 
 The library (the JSON files in library/, written by the scripts in tools/)
 holds short descriptions in categories. By default every expert gets three
@@ -28,6 +29,7 @@ LIBRARY = os.path.join(os.path.dirname(__file__), "library")
 KINDS = (("algorithms", "Algorithms and approaches"), ("anti_patterns", "Anti-patterns and traps"),
          ("performance_rules", "Performance rules of thumb"), ("physics_laws", "Laws of physics"),
          ("machine_learning", "Machine learning and data science methods"),
+         ("human_factors", "Human cognition, perception, accessibility and culture"),
          ("rust_gems", "Rust coding gems"),
          ("cpp_gems", "C++ coding gems"), ("python_gems", "Python coding gems"),
          ("typescript_gems", "TypeScript and JavaScript coding gems"), ("go_gems", "Go coding gems"))
@@ -46,7 +48,7 @@ DEFAULT_COUNT = 3
 DEFAULT_LANGUAGES = ("python",)
 # What a review can deal besides algorithms and gems, by the name it is asked for.
 EXTRAS = {"traps": "anti_patterns", "performance": "performance_rules", "physics": "physics_laws",
-          "learning": "machine_learning"}
+          "learning": "machine_learning", "humans": "human_factors"}
 FULL = "full"  # asks for the full description of each algorithm, not only its summary
 # Names a user's domain cannot take: they mean something else on the command line or as a file.
 RESERVED = set(EXTRAS) | set(EXTRAS.values()) | {FULL, "algorithms", "categories", "source_categories",

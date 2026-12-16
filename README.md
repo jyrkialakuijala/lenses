@@ -168,8 +168,9 @@ is named; each of several languages gets one fewer. Gems exist for Python,
 C++, Rust, TypeScript and JavaScript, and Go. `--also` adds more kinds, one
 fewer than N of each: `traps` (anti-patterns; those of one language only
 when that language is named with `--gems`), `performance` (rules of
-thumb), `physics` (laws), `learning` (machine learning methods), and
-`full`, which gives each algorithm with its full description of about 600
+thumb), `physics` (laws), `learning` (machine learning methods), `humans`
+(cognition, perception, user interfaces, mental health, accessibility and
+cultural information processing), and `full`, which gives each algorithm with its full description of about 600
 words. Entries are dealt like cards from a shuffled pack, so all are used
 about equally often and no expert holds two of one category. A run keeps
 the setting it started with, since its cached reviews answer prompts that
@@ -220,6 +221,7 @@ The library, and how it was made (`tools/`):
 | performance rules of thumb | 250 | 25 |
 | laws of physics | 1000 | 100 |
 | machine learning and data science methods | 500 | 50 |
+| human cognition, perception, UI, mental health, accessibility and culture | 500 | 50 |
 | coding gems: Python, C++, Rust, TypeScript and JavaScript, Go | 500 each | 50 each |
 
 The categories are written by hand. The entries were written by

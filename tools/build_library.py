@@ -88,6 +88,14 @@ KINDS = {
                   "words: what it computes or guarantees, the idea that makes it work, its cost or what it needs "
                   "of the data, and the mistake most often made when implementing or applying it."),
     },
+    "human_factors": {
+        "title": "human cognition, perception, user interfaces, mental health, accessibility and cultural information processing",
+        "entry": ("a phenomenon, condition, principle or cultural difference in human cognition, perception, "
+                  "user interfaces, mental health, disability/accessibility or cross-cultural information "
+                  "processing. Its description says, in 35 to 58 words: what it is with concrete numbers or "
+                  "mechanisms where known, how it affects people using software or information systems, and "
+                  "the mistake designers or engineers most often make."),
+    },
     "python_gems": {
         "title": "Python coding gems: idioms and techniques that solve a particular problem well",
         "entry": ("one concrete Python idiom or technique. Its description says, in 30 to 55 words: the problem it "

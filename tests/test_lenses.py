@@ -1509,7 +1509,7 @@ def test_traps_of_other_languages_are_left_out():
         entry["language"] = "cpp"
     cut = toolkit.chosen(library, ["python"])
     assert set(cut) == {"algorithms", "anti_patterns", "performance_rules", "physics_laws", "machine_learning",
-                        "python_gems"}
+                        "human_factors", "python_gems"}
     assert len(cut["anti_patterns"]) == 20 and len(cut["algorithms"]) == 24  # the C++ traps are left out
 
 
@@ -1918,3 +1918,15 @@ def test_finding_book_online_idf_suppresses_project_boilerplate():
     again, is_new = book.add(finding("signed pcm underflow in loudness meter",
                                      start=11, end=12, expert="e3"), 2)
     assert (again, is_new) == (first, False)
+
+
+def test_human_factors_library_loads_and_deals_with_also_humans(capsys):
+    library = toolkit.load_library()
+    entries = library["human_factors"]
+    assert len(entries) == 500
+    assert len({entry["category"] for entry in entries}) == 50
+    assert toolkit.counts(3, ["python"], ["humans"]) == {
+        "algorithms": 3, "python_gems": 3, "human_factors": 2}
+    assert cli.main(["reminders", "--agent", "worker-h", "--also", "humans"]) == 0
+    out = capsys.readouterr().out
+    assert "Human cognition, perception, accessibility and culture" in out and out.count("\n- ") == 8

@@ -51,9 +51,10 @@ def gem_languages(text: str) -> list:
     return names
 
 
-ALSO = ("traps", "performance", "physics", "learning", "full")
+ALSO = ("traps", "performance", "physics", "learning", "humans", "full")
 ALSO_HELP = ("more reminders, separated by commas: traps (anti-patterns), performance (rules of thumb), "
-             "physics (laws), learning (machine learning methods), each one fewer than --toolkit; and full, "
+             "physics (laws), learning (machine learning methods), humans (cognition, perception, UI, "
+             "mental health, accessibility and culture), each one fewer than --toolkit; and full, "
              "for the full description of each algorithm; and any domain added with `lenses domain` "
              "(default: none)")
 
